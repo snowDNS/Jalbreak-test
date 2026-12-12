@@ -1,0 +1,67 @@
+name: Unpack source for inspection
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Safely extract ZIP (do not execute its contents)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import stat
+
+          archive = Path("Hotdog-Safe-Test.zip")
+          if not archive.is_file():
+              raise SystemExit("Hotdog-Safe-Test.zip was not found")
+
+          destination = Path("inspection")
+          destination.mkdir(exist_ok=True)
+          total = 0
+          count = 0
+
+          with ZipFile(archive) as zf:
+              for item in zf.infolist():
+                  name = item.filename
+                  path = PurePosixPath(name)
+                  mode = item.external_attr >> 16
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe archive path: {name}")
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Symlink not allowed: {name}")
+                  if item.is_dir():
+                      continue
+                  total += item.file_size
+                  count += 1
+                  if total > 20 * 1024 * 1024 or count > 200:
+                      raise SystemExit("Archive exceeds inspection limits")
+                  target = destination.joinpath(*path.parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with zf.open(item) as src, target.open("wb") as dst:
+                      dst.write(src.read())
+
+          print(f"Extracted {count} files ({total} bytes) into inspection/")
+          PY
+
+      - name: Publish extracted source on inspection branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan inspection-unpacked
+          git rm -rf . >/dev/null 2>&1 || true
+          git add inspection/
+          git commit -m "Unpack source for static inspection"
+          git push --force origin inspection-unpacked
