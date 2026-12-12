@@ -5,48 +5,115 @@ import Darwin
 @MainActor
 final class SafeDiagnostics: ObservableObject {
     @Published var lines: [String] = []
-    @Published var testPassed = false
+    @Published var passedCount = 0
+    @Published var failedCount = 0
+    @Published var hasRun = false
 
     func run() {
         lines.removeAll()
-        testPassed = false
-        let process = ProcessInfo.processInfo
-        add("Device: \(process.hostName)")
-        add("OS: \(process.operatingSystemVersionString)")
-        add("Bundle: \(Bundle.main.bundleIdentifier ?? "unknown")")
-        add("UID: \(getuid())")
+        passedCount = 0
+        failedCount = 0
+        hasRun = true
 
+        let process = ProcessInfo.processInfo
+        addInfo("Device: \(process.hostName)")
+        addInfo("OS: \(process.operatingSystemVersionString)")
+        addInfo("Bundle: \(Bundle.main.bundleIdentifier ?? "unknown")")
+        addInfo("UID: \(getuid())")
+
+        #if targetEnvironment(simulator)
+        addInfo("Environment: iOS Simulator")
+        #else
+        addInfo("Environment: physical-device build")
+        #endif
+
+        var systemInfo = utsname()
+        uname(&systemInfo)
+        let machine = withUnsafePointer(to: &systemInfo.machine) { pointer in
+            pointer.withMemoryRebound(to: CChar.self, capacity: MemoryLayout.size(ofValue: systemInfo.machine)) {
+                String(cString: $0)
+            }
+        }
+        addInfo("Hardware architecture: \(machine)")
+
+        let fileManager = FileManager.default
         do {
-            let root = try FileManager.default.url(
+            let documents = try fileManager.url(
                 for: .documentDirectory,
                 in: .userDomainMask,
                 appropriateFor: nil,
                 create: true
             )
-            let testDir = root.appendingPathComponent("HotdogSafeTest", isDirectory: true)
-            try FileManager.default.createDirectory(at: testDir, withIntermediateDirectories: true)
-            let testFile = testDir.appendingPathComponent("safe-check.txt")
-            let payload = "Hotdog Safe Test OK — local app sandbox only — \(Date().ISO8601Format())"
-            try Data(payload.utf8).write(to: testFile, options: .atomic)
-            let readBack = try String(contentsOf: testFile, encoding: .utf8)
-            guard readBack == payload else { throw SafeTestError.readbackMismatch }
-            testPassed = true
-            add("Local sandbox: PASS")
-            add("Test directory: Documents/HotdogSafeTest")
-            add("Write/read verification: PASS")
-            add("No other app containers or system paths were accessed.")
+            let caches = try fileManager.url(
+                for: .cachesDirectory,
+                in: .userDomainMask,
+                appropriateFor: nil,
+                create: true
+            )
+            let temporary = fileManager.temporaryDirectory
+            let containerRoot = documents.deletingLastPathComponent().standardizedFileURL.path
+            let locations = [
+                ("Documents", documents),
+                ("Caches", caches),
+                ("Temporary", temporary)
+            ]
+            let allInside = locations.allSatisfy { _, url in
+                let path = url.standardizedFileURL.path
+                return path == containerRoot || path.hasPrefix(containerRoot + "/")
+            }
+            addTest("App storage locations stay inside this app's container", passed: allInside)
+            for (name, url) in locations {
+                addInfo("\(name) directory: \(url.lastPathComponent)")
+            }
+
+            let testDirectory = documents.appendingPathComponent("HotdogSafeTest", isDirectory: true)
+            try fileManager.createDirectory(at: testDirectory, withIntermediateDirectories: true)
+            let testFile = testDirectory.appendingPathComponent("safe-check-\(UUID().uuidString).txt")
+            let payload = "Hotdog Safe Test — local-only — \(Date().ISO8601Format())"
+            do {
+                try Data(payload.utf8).write(to: testFile, options: .atomic)
+                let readBack = try String(contentsOf: testFile, encoding: .utf8)
+                addTest("Documents write/read round-trip", passed: readBack == payload)
+                try fileManager.removeItem(at: testFile)
+                addTest("Temporary test file cleanup", passed: !fileManager.fileExists(atPath: testFile.path))
+            } catch {
+                addTest("Documents write/read and cleanup", passed: false, detail: error.localizedDescription)
+            }
+
+            let tempFile = temporary.appendingPathComponent("hotdog-safe-\(UUID().uuidString).tmp")
+            do {
+                try Data("temporary-check".utf8).write(to: tempFile, options: .atomic)
+                let readBack = try Data(contentsOf: tempFile)
+                addTest("Temporary-directory write/read", passed: String(data: readBack, encoding: .utf8) == "temporary-check")
+                try? fileManager.removeItem(at: tempFile)
+            } catch {
+                addTest("Temporary-directory write/read", passed: false, detail: error.localizedDescription)
+            }
         } catch {
-            add("Local sandbox test: FAIL — \(error.localizedDescription)")
+            addTest("App container access", passed: false, detail: error.localizedDescription)
         }
+
+        let bundleID = Bundle.main.bundleIdentifier
+        addTest("Expected app bundle identifier", passed: bundleID == "com.snowdns.hotdogsafetest")
+        addInfo("Scope: this app's own sandbox only; no other app containers or system paths were inspected.")
     }
 
-    func clear() { lines.removeAll() }
-    private func add(_ value: String) { lines.append(value) }
-}
+    func clear() {
+        lines.removeAll()
+        passedCount = 0
+        failedCount = 0
+        hasRun = false
+    }
 
-private enum SafeTestError: LocalizedError {
-    case readbackMismatch
-    var errorDescription: String? { "The local test file did not match the written content." }
+    private func addInfo(_ value: String) {
+        lines.append(value)
+    }
+
+    private func addTest(_ name: String, passed: Bool, detail: String? = nil) {
+        if passed { passedCount += 1 } else { failedCount += 1 }
+        let status = passed ? "PASS" : "FAIL"
+        lines.append("[\(status)] \(name)\(detail.map { " — " + $0 } ?? "")")
+    }
 }
 
 struct ContentView: View {
@@ -58,20 +125,28 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Hotd0g Safe Test")
                         .font(.title2.bold())
-                    Text("Device diagnostics and a harmless read/write check inside this app’s own Documents folder.")
+                    Text("Extended iOS diagnostics. All file checks stay inside this app's own sandbox.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
+
                 HStack {
                     Button("Run safe test") { diagnostics.run() }
                         .buttonStyle(.borderedProminent)
                     Button("Clear") { diagnostics.clear() }
                         .buttonStyle(.bordered)
                 }
-                if diagnostics.testPassed {
-                    Label("Local test passed", systemImage: "checkmark.shield.fill")
-                        .foregroundStyle(.green)
+
+                if diagnostics.hasRun {
+                    HStack(spacing: 14) {
+                        Label("\(diagnostics.passedCount) PASS", systemImage: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                        Label("\(diagnostics.failedCount) FAIL", systemImage: "xmark.circle.fill")
+                            .foregroundStyle(diagnostics.failedCount == 0 ? .secondary : .red)
+                    }
+                    .font(.subheadline.bold())
                 }
+
                 ScrollView {
                     Text(diagnostics.lines.joined(separator: "\n"))
                         .font(.system(.footnote, design: .monospaced))
