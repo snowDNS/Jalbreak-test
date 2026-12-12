@@ -66,3 +66,5 @@ jobs:
           path: HotdogSafeTest-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
+
+# Rebuild trigger: regenerate Info.plist in XcodeGen project configuration.
