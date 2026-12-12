@@ -122,6 +122,34 @@ final class SafeDiagnostics: ObservableObject {
                 addTest("Documents write/read and cleanup", passed: false, detail: error.localizedDescription)
             }
 
+            // Exercise the public copyfile API only on two files created inside this app's sandbox.
+            let copySource = testDirectory.appendingPathComponent("copyfile-source-\(UUID().uuidString).txt")
+            let copyDestination = testDirectory.appendingPathComponent("copyfile-destination-\(UUID().uuidString).txt")
+            let copyPayload = Data("copyfile-local-smoke-test".utf8)
+            do {
+                try copyPayload.write(to: copySource, options: .atomic)
+                let copyResult = copySource.path.withCString { sourcePath in
+                    copyDestination.path.withCString { destinationPath in
+                        Darwin.copyfile(sourcePath, destinationPath, nil, COPYFILE_DATA)
+                    }
+                }
+                let copiedPayload = try? Data(contentsOf: copyDestination)
+                addTest(
+                    "copyfile copies app-owned file data",
+                    passed: copyResult == 0 && copiedPayload == copyPayload,
+                    detail: copyResult == 0 ? nil : "errno=\(errno)"
+                )
+                try? fileManager.removeItem(at: copySource)
+                try? fileManager.removeItem(at: copyDestination)
+                let cleaned = !fileManager.fileExists(atPath: copySource.path)
+                    && !fileManager.fileExists(atPath: copyDestination.path)
+                addTest("copyfile smoke-test cleanup", passed: cleaned)
+            } catch {
+                addTest("copyfile app-sandbox smoke test", passed: false, detail: error.localizedDescription)
+                try? fileManager.removeItem(at: copySource)
+                try? fileManager.removeItem(at: copyDestination)
+            }
+
             let tempFile = temporary.appendingPathComponent("hotdog-safe-\(UUID().uuidString).tmp")
             do {
                 try Data("temporary-check".utf8).write(to: tempFile, options: .atomic)
