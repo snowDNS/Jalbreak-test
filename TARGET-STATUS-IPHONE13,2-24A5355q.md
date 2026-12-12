@@ -94,3 +94,14 @@ NVD records CWE-362 (race condition) and lists iOS versions below 27 as affected
 ### Updated priority
 
 CVE-2026-84607 remains the highest-priority lead because Apple directly attributes it to AVEVideoEncoder and the target device family is included in Apple's supported-device list. The next valid evidence step is a read-only, build-matched comparison of the relevant AVEVideoEncoder/AppleAVE2 components or authoritative symbol/patch metadata. No exploit testing is justified by the advisory alone.
+
+
+## New third-party AVE report — useful lead, not target proof
+
+A public report titled “REPORT — CVE-2026-84607 (AVEVideoEncoder race → kernel privileges): locating the fix” claims that a per-frame state-consistency guard was added during the iOS 27 beta cycle and that build `24A5355q` was a pre-fix baseline in the report author's analysis. It describes the guard as comparing a client encoder type with a session encoder type and diverting on mismatch.
+
+**Critical scope limitation:** the report's analysed device/build artifacts are for `iPhone17,5`, not this project's `iPhone13,2`. The report is explicitly labelled AI-generated and not human-reviewed. Its offsets, code growth, guard presence/absence, and binary conclusions cannot be transferred to the iPhone 12 kernelcache. Treat its claimed beta-1 pre-fix status as a cross-model research lead only.
+
+This lead raises the priority of a read-only target-matched check, but it does not change this project's CVE status: **unknown for iPhone13,2 / 24A5355q** until the same condition is independently established in this device's AppleAVE2/AVEVideoEncoder artifacts.
+
+Reference: https://github.com/Ping-2o/ios.CVE-2026-84616-84607/blob/main/REPORT_AVE_84607.md
