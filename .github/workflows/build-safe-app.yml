@@ -70,3 +70,5 @@ jobs:
 # Rebuild trigger: regenerate Info.plist in XcodeGen project configuration.
 
 # Rebuild trigger: extended sandbox-safe diagnostics.
+
+# Rebuild trigger: fix SwiftUI Color type inference.
