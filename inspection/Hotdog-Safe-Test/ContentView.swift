@@ -130,7 +130,7 @@ final class SafeDiagnostics: ObservableObject {
                 try copyPayload.write(to: copySource, options: .atomic)
                 let copyResult = copySource.path.withCString { sourcePath in
                     copyDestination.path.withCString { destinationPath in
-                        Darwin.copyfile(sourcePath, destinationPath, nil, COPYFILE_DATA)
+                        Darwin.copyfile(sourcePath, destinationPath, nil, copyfile_flags_t(COPYFILE_DATA))
                     }
                 }
                 let copiedPayload = try? Data(contentsOf: copyDestination)
