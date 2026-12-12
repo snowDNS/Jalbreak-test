@@ -16,9 +16,10 @@ A user-run test on an iPhone 12 (iPhone13,2) reported:
 - Environment: physical-device build
 - UID: 501
 - Bundle: `com.snowdns.hotdogsafetest`
-- Diagnostics: **9 PASS, 0 FAIL**
+- Diagnostics: **10 PASS, 0 FAIL**
 - `copyfile` symbol resolved in the current process.
 - Runtime image reported for the symbol: `/usr/lib/system/libcopyfile.dylib`.
+- Runtime Mach-O UUID read from the loaded image: `C6A37537FCD93962A7298C3AF3704D51`.
 - `copyfile` successfully copied app-owned file data and the smoke-test files were cleaned up.
 
 This is a successful physical-device diagnostic run on the exact project target. It confirms normal API availability and operation for files owned by this app; it does not demonstrate that the library contains a vulnerable implementation.
@@ -64,7 +65,7 @@ Keep the following values together when collecting further results:
 - OS build: `24A5355q`
 - Bundle ID: `com.snowdns.hotdogsafetest`
 - Symbol image: `/usr/lib/system/libcopyfile.dylib`
-- Latest user-run diagnostics: **9 PASS / 0 FAIL**
+- Latest user-run diagnostics: **10 PASS / 0 FAIL**
 - Scope: current process and this app's own sandbox only
 
 ## Continuous-integration build validation
@@ -77,3 +78,17 @@ GitHub Actions run [48977331912](https://github.com/snowDNS/Jalbreak-test/action
 - Uploaded artifacts: `HotdogSafeTest-iOS-Simulator` and `HotdogSafeTest-unsigned-IPA`.
 
 The device IPA artifact is unsigned and is not installable as-is; signing and a matching provisioning profile are still required.
+
+
+## Loaded libcopyfile Mach-O identity — physical-device confirmation
+
+A follow-up user-run test on the same iPhone 12 and exact iOS 27.0 beta 1 build successfully parsed the `LC_UUID` from the Mach-O image identified by the runtime loader:
+
+- Device: `iPhone13,2`
+- OS build: `24A5355q`
+- Loaded image: `/usr/lib/system/libcopyfile.dylib`
+- Mach-O UUID: `C6A37537FCD93962A7298C3AF3704D51`
+- Diagnostics: **10 PASS / 0 FAIL**
+- Scope: current process and this app's own sandbox only.
+
+This is a user-reported on-device runtime observation, not an independently extracted or cryptographically verified firmware file. The UUID identifies the loaded Mach-O image; it does not establish a vulnerable version or CVE status. The next provenance step is to correlate this exact UUID against a model-matched `iPhone13,2 / 24A5355q` firmware artifact or authoritative build metadata.
