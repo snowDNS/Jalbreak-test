@@ -1,5 +1,6 @@
 import SwiftUI
 import Foundation
+import Darwin
 
 @MainActor
 final class SafeDiagnostics: ObservableObject {
