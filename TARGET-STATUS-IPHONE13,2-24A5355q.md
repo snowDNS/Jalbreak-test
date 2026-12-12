@@ -126,3 +126,13 @@ Interpretation limits:
 - No exploit, exploit primitive, race reproduction, or jailbreak has been demonstrated.
 
 Next evidence gate: continue non-invasive static identification of the AppleAVE2 dispatch metadata and relevant binary ranges; any conclusion about CVE-2026-84607 must be tied to the exact iPhone13,2 beta 1 binary rather than another device's report.
+
+
+## AppleAVE2 load-command verification — 2026-12-12
+
+A further bounds-checked parse of the AppleAVE2 Mach-O header and load commands on the target Research kernelcache identified one `LC_FUNCTION_STARTS` command (`cmd=0x26`):
+- Data offset: `65,487,488` (`0x03e70080`)
+- Data size: `4,880` bytes
+- Range check against the decompressed kernelcache: passed (`dataoff + datasize <= file size`).
+
+This verifies the location and bounds of the function-starts payload only. The payload has **not yet been decoded in this observation**, so no new function count, function address, or symbol-name conclusion is inferred from this command output. The next step is to decode its ULEB128 deltas and independently validate the address base against the kext's segment layout.
