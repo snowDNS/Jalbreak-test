@@ -8,6 +8,7 @@ This is a deliberately isolated SwiftUI diagnostic screen. It does **not** inclu
 - Whether the app-provided temporary directory exists and is a directory.
 - Harmless write/read-back and cleanup checks in this app's own Documents and temporary directories.
 - Read-only dynamic-loader lookup of the public `copyfile` symbol in the current app process, including the image path reported by `dladdr`.
+- A harmless `copyfile` smoke test that copies data between two files created inside this app's own Documents directory, verifies the bytes, and cleans up.
 
 ## Confirmed device baseline
 A user-run test on an iPhone 12 (iPhone13,2) reported:
@@ -15,18 +16,19 @@ A user-run test on an iPhone 12 (iPhone13,2) reported:
 - Environment: physical-device build
 - UID: 501
 - Bundle: `com.snowdns.hotdogsafetest`
-- Diagnostics: **7 PASS, 0 FAIL**
+- Diagnostics: **9 PASS, 0 FAIL**
 - `copyfile` symbol resolved in the current process.
 - Runtime image reported for the symbol: `/usr/lib/system/libcopyfile.dylib`.
+- `copyfile` successfully copied app-owned file data and the smoke-test files were cleaned up.
 
-This is a successful physical-device diagnostic run on the exact project target. It confirms symbol visibility and the reported image path only; it does not demonstrate that the library contains a vulnerable implementation.
+This is a successful physical-device diagnostic run on the exact project target. It confirms normal API availability and operation for files owned by this app; it does not demonstrate that the library contains a vulnerable implementation.
 
 **Firmware note:** build `24A5355q` is the project's exact iOS 27.0 beta 1 target. Keep the full build identifier with every observation; do not infer exploitability from the version label alone.
 
 ## Current research status
 - The diagnostic app has **not** demonstrated a sandbox escape, kernel privilege escalation, or jailbreak.
 - No exploit is included in this target.
-- The successful `copyfile` lookup is a provenance observation, not a vulnerability test.
+- The successful `copyfile` lookup and app-owned-file smoke test are baseline observations, not a vulnerability test.
 - The next stage is read-only component provenance and public-source correlation. Any security claim must be supported by evidence tied to the exact device model and build.
 
 ## Integration
@@ -41,11 +43,19 @@ Do not add the original HotdogShim.m or its bridging header to this safe target.
 
 The diagnostics performs a dynamic-loader lookup for the public `copyfile` symbol in the current app process and, when available, reports the loaded image path returned by `dladdr`.
 
-- It does not invoke `copyfile`.
-- It does not read or write protected system paths.
+- It does not use the symbol lookup to inspect protected system paths.
 - It does not inspect another app's container or attempt a sandbox escape.
 - The observed `/usr/lib/system/libcopyfile.dylib` path identifies the image reported by the runtime loader on this device/build.
 - A successful lookup does **not** prove that the iOS 27 beta 1 implementation is vulnerable or that CVE-2026-86966 is reachable.
+
+## App-owned-file copyfile smoke test
+
+The app creates source and destination files in its own Documents directory, calls the public `copyfile` API to copy file data, compares the resulting bytes, and removes the test files.
+
+- Test scope is limited to files created by this app inside its own sandbox.
+- It does not use symlinks to target protected locations.
+- It does not access system files or another app's container.
+- A passing result confirms ordinary copy behavior for this controlled input only; it is not evidence of CVE-2026-86966 exploitability.
 
 ## Evidence record
 
@@ -54,4 +64,5 @@ Keep the following values together when collecting further results:
 - OS build: `24A5355q`
 - Bundle ID: `com.snowdns.hotdogsafetest`
 - Symbol image: `/usr/lib/system/libcopyfile.dylib`
+- Latest user-run diagnostics: **9 PASS / 0 FAIL**
 - Scope: current process and this app's own sandbox only
