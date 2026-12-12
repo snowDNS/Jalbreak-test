@@ -76,3 +76,5 @@ jobs:
 # Rebuild after Swift exclusivity fix 8b6165d
 
 # Rebuild after correcting container path diagnostics 95dd18b
+
+# Rebuild after sandbox path diagnostic correction c512e0d
