@@ -105,3 +105,24 @@ A public report titled “REPORT — CVE-2026-84607 (AVEVideoEncoder race → ke
 This lead raises the priority of a read-only target-matched check, but it does not change this project's CVE status: **unknown for iPhone13,2 / 24A5355q** until the same condition is independently established in this device's AppleAVE2/AVEVideoEncoder artifacts.
 
 Reference: https://github.com/Ping-2o/ios.CVE-2026-84616-84607/blob/main/REPORT_AVE_84607.md
+
+
+## AppleAVE2 static-string inventory — 2026-12-12
+
+Target remains iPhone13,2 / iOS 27.0 beta 1 / build 24A5355q. The user-provided on-device extraction used the decompressed Research kernelcache and the AppleAVE2 `__TEXT` slice (file offset 2,527,088; size 974,457 bytes).
+
+Confirmed printable identifiers include:
+- Client lifecycle names: `AVE_Client_Create`, `Destroy`, `Open`, `Close`, `Init`, `Uninit`, `Prepare`, `Start`, `Stop`, `Process`, `Complete`, `Flush`, `Reset`, `Notify`, `Die`.
+- Command-management names: `AVE_Client_CreateCmd`, `DestroyCmd`, `CreateCmdInfo`, `DestroyCmdInfo`, `AppendCmd`, `MoveCmd`, `FinishCmd`, `DupCmd`, `RemoveCmd`, `DispatchCmd`, `HandleCmd`, `HandleAllCmds`, `DropGroupCmds`.
+- Parameter-check names: `AVE_UCCmd_CheckParam` and per-command names for Open, Close, Config, Prepare, Start, Stop, Process, Complete, Flush, Reset.
+- Subsystem-specific check names include ENC, LRME, MCTF, GGM and DMV.
+- Literal validation strings include `AVE_UCCmd_None < selector && selector < AVE_UCCmd_Max`, `selector out of range`, and `failed in dispatchExternalMethod`.
+- Buffer-management strings include DPB snapshot/context operations and index-boundary diagnostic messages.
+
+Interpretation limits:
+- These are static printable strings and symbol-like identifiers, not a recovered method table, function bodies, or proof of a race condition.
+- The strings do not establish selector numeric values, call ordering, lock coverage, object lifetime, or whether any CVE-2026-84607 fix is present.
+- The broad kernelcache counts for `externalMethod` and `IOUserClient` include unrelated components and must not be attributed to AppleAVE2.
+- No exploit, exploit primitive, race reproduction, or jailbreak has been demonstrated.
+
+Next evidence gate: continue non-invasive static identification of the AppleAVE2 dispatch metadata and relevant binary ranges; any conclusion about CVE-2026-84607 must be tied to the exact iPhone13,2 beta 1 binary rather than another device's report.
