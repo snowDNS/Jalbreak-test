@@ -37,6 +37,27 @@ final class SafeDiagnostics: ObservableObject {
         }
         addInfo("Hardware architecture: \(machine)")
 
+        // Resolve the public copyfile symbol in this process only.
+        // This records symbol provenance; it does not call copyfile or touch protected paths.
+        if let handle = dlopen(nil, RTLD_NOW) {
+            if let symbol = dlsym(handle, "copyfile") {
+                var symbolInfo = Dl_info()
+                if dladdr(UnsafeRawPointer(symbol), &symbolInfo) != 0,
+                   let imageName = symbolInfo.dli_fname {
+                    addTest("copyfile symbol resolves in current process", passed: true)
+                    addInfo("copyfile symbol image: \(String(cString: imageName))")
+                } else {
+                    addTest("copyfile symbol image lookup", passed: false)
+                }
+            } else {
+                addTest("copyfile symbol resolves in current process", passed: false)
+                addInfo("copyfile symbol was not exported through the current process lookup scope.")
+            }
+            dlclose(handle)
+        } else {
+            addTest("Current-process dynamic loader handle", passed: false)
+        }
+
         let fileManager = FileManager.default
         do {
             let documents = try fileManager.url(
