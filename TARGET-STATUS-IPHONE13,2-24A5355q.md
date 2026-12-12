@@ -77,3 +77,20 @@ A model-matched iPhone13,2 beta-1-to-beta-2 delta OTA was inventoried by ZIP cen
 ## Final status
 
 **Stable research baseline: yes. Stable list of confirmed vulnerabilities: no. Working jailbreak: no.** The most concrete current lead is AVEVideoEncoder/CVE-2026-84607, but it remains unconfirmed for this exact iPhone 12 beta-1 build.
+
+
+## New advisory cross-check — CVE-2026-84607
+
+Apple's own security-content page for iOS 26.7 / iPadOS 26.7 explicitly lists CVE-2026-84607 under **AVEVideoEncoder**, with the impact that a sandboxed app may execute arbitrary code with kernel privileges, and describes the fix as improved state management for a race condition. The same advisory lists availability for **iPhone 11 and later**, which includes the iPhone 12 hardware family. Source: https://support.apple.com/en-us/149041
+
+The iOS 27 security-content page also lists the same CVE under AVEVideoEncoder with the same impact and fix description. Source: https://support.apple.com/en-us/149034
+
+**What this establishes:** the component attribution, impact description, fix class, and supported-device family are directly confirmed by Apple. The iPhone 12 is within the listed hardware family.
+
+**What this does not establish:** whether build `24A5355q` contains the vulnerable race or already includes the relevant state-management fix. Apple’s public advisory does not identify the first fixed prerelease build or map the CVE to a specific binary UUID/function. Therefore the exact beta-1 status remains **unknown**, not confirmed vulnerable.
+
+NVD records CWE-362 (race condition) and lists iOS versions below 27 as affected, with iOS 27 as a fixed release line. This is release-level data and must not be interpreted as a definitive statement about every iOS 27 prerelease build. Source: https://nvd.nist.gov/vuln/detail/cve-2026-84607
+
+### Updated priority
+
+CVE-2026-84607 remains the highest-priority lead because Apple directly attributes it to AVEVideoEncoder and the target device family is included in Apple's supported-device list. The next valid evidence step is a read-only, build-matched comparison of the relevant AVEVideoEncoder/AppleAVE2 components or authoritative symbol/patch metadata. No exploit testing is justified by the advisory alone.
