@@ -68,3 +68,5 @@ jobs:
           retention-days: 14
 
 # Rebuild trigger: regenerate Info.plist in XcodeGen project configuration.
+
+# Rebuild trigger: extended sandbox-safe diagnostics.
