@@ -23,7 +23,9 @@ private func loadedImageUUID(for imagePath: String) -> String? {
             let command = commandPointer.assumingMemoryBound(to: load_command.self).pointee
             if command.cmd == LC_UUID {
                 let uuidCommand = commandPointer.assumingMemoryBound(to: uuid_command.self).pointee
-                return uuidCommand.uuid.map { String(format: "%02X", $0) }.joined()
+                return withUnsafeBytes(of: uuidCommand.uuid) { bytes in
+                    bytes.map { String(format: "%02X", $0) }.joined()
+                }
             }
             guard command.cmdsize >= MemoryLayout<load_command>.size else { return nil }
             commandPointer = commandPointer.advanced(by: Int(command.cmdsize))
