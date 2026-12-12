@@ -74,3 +74,5 @@ jobs:
 # Rebuild trigger: fix SwiftUI Color type inference.
 
 # Rebuild after Swift exclusivity fix 8b6165d
+
+# Rebuild after correcting container path diagnostics 95dd18b
