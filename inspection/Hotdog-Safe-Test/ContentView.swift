@@ -142,7 +142,7 @@ struct ContentView: View {
                         Label("\(diagnostics.passedCount) PASS", systemImage: "checkmark.circle.fill")
                             .foregroundStyle(.green)
                         Label("\(diagnostics.failedCount) FAIL", systemImage: "xmark.circle.fill")
-                            .foregroundStyle(diagnostics.failedCount == 0 ? .secondary : .red)
+                            .foregroundColor(diagnostics.failedCount == 0 ? Color.secondary : Color.red)
                     }
                     .font(.subheadline.bold())
                 }
