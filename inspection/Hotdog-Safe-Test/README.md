@@ -66,3 +66,14 @@ Keep the following values together when collecting further results:
 - Symbol image: `/usr/lib/system/libcopyfile.dylib`
 - Latest user-run diagnostics: **9 PASS / 0 FAIL**
 - Scope: current process and this app's own sandbox only
+
+## Continuous-integration build validation
+
+GitHub Actions run [48977331912](https://github.com/snowDNS/Jalbreak-test/actions/runs/48977331912) completed successfully for commit `adbc1974a7252d882caff0d4bb990d14f8e67092`.
+
+- iOS Simulator build: success.
+- Physical-device `iphoneos` Release build: success.
+- Unsigned IPA packaging: success.
+- Uploaded artifacts: `HotdogSafeTest-iOS-Simulator` and `HotdogSafeTest-unsigned-IPA`.
+
+The device IPA artifact is unsigned and is not installable as-is; signing and a matching provisioning profile are still required.
