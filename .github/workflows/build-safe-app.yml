@@ -2,6 +2,11 @@ name: Build Hotdog Safe Test IPA
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/build-safe-app.yml
 
 permissions:
   contents: read
@@ -22,6 +27,13 @@ jobs:
 
       - name: Install XcodeGen
         run: brew install xcodegen
+
+      - name: Validate project configuration
+        run: |
+          test -f project.yml
+          test -f inspection/Hotdog-Safe-Test/ContentView.swift
+          test -f inspection/Hotdog-Safe-Test/HotdogSafeTestApp.swift
+          grep -q 'import Darwin' inspection/Hotdog-Safe-Test/ContentView.swift
 
       - name: Generate Xcode project
         run: xcodegen generate
