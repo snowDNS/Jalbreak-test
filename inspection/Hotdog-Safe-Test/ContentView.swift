@@ -67,6 +67,12 @@ final class SafeDiagnostics: ObservableObject {
                 "Documents and Caches stay inside app data container",
                 passed: dataLocationsInsideContainer
             )
+            if !dataLocationsInsideContainer {
+                addInfo("Resolved data-container root: \(containerRoot)")
+                for (name, url) in dataLocations {
+                    addInfo("Resolved \(name) path: \(url.resolvingSymlinksInPath().standardizedFileURL.path)")
+                }
+            }
 
             var isTemporaryDirectory: ObjCBool = false
             let temporaryExists = fileManager.fileExists(
@@ -90,7 +96,7 @@ final class SafeDiagnostics: ObservableObject {
                 let readBack = try String(contentsOf: testFile, encoding: .utf8)
                 addTest("Documents write/read round-trip", passed: readBack == payload)
                 try fileManager.removeItem(at: testFile)
-                addTest("Temporary test file cleanup", passed: !fileManager.fileExists(atPath: testFile.path))
+                addTest("Documents test file cleanup", passed: !fileManager.fileExists(atPath: testFile.path))
             } catch {
                 addTest("Documents write/read and cleanup", passed: false, detail: error.localizedDescription)
             }
