@@ -148,3 +148,50 @@ The on-device ULEB128 decoder processed the 4,880-byte `LC_FUNCTION_STARTS` payl
 - Last cumulative offset: `19,538,644`. The `__TEXT_EXEC` range ends at cumulative offset `19,538,688` relative to the `__TEXT` base, so the final start lies 44 bytes before that range end.
 
 This independently validates the function-start address base as the kext's `__TEXT` VM address and confirms that the decoded starts span the executable text range. The table gives function boundaries/starts, **not function names**. It does not by itself reveal the external-method dispatch table, lock coverage, object lifetime, or a race condition. The 2,994 count agrees with the earlier inventory, now backed by the user's raw decode output.
+
+
+## AppleAVE2 function-size inventory and command/synchronization string addresses — 2026-12-12
+
+A second decode of the AppleAVE2 `LC_FUNCTION_STARTS` payload produced 2,994 function-start offsets. Function interval sizes, computed as the distance to the next start (and for the final interval to the end of `__TEXT_EXEC.__text`), have a minimum of 8 bytes, median of 368 bytes, mean of 621.99 bytes, and maximum of 47,708 bytes. These are interval lengths, not verified semantic function sizes; padding, alignment, or non-function regions may affect interpretation.
+
+The 20 largest intervals were observed at offsets relative to the AppleAVE2 `__TEXT` VM base (size, offset):
+- 47,708, `0x121b170`
+- 36,580, `0x110a654`
+- 35,512, `0x1183f38`
+- 25,380, `0x1179368`
+- 18,376, `0x1128cb0`
+- 14,736, `0x10f5e08`
+- 12,276, `0x1125cbc`
+- 11,740, `0x123d7d4`
+- 10,776, `0x11d5920`
+- 9,932, `0x1237d38`
+- 9,388, `0x11067f8`
+- 8,548, `0x11d2508`
+- 7,796, `0x11504d4`
+- 7,364, `0x1242ee4`
+- 7,224, `0x1279d28`
+- 6,520, `0x11d0448`
+- 5,972, `0x1135510`
+- 5,880, `0x11f0e34`
+- 5,856, `0x129384c`
+- 5,400, `0x114c830`
+
+The following strings were located in the AppleAVE2 `__TEXT` slice (file offsets and VM addresses are string locations, not function addresses):
+| String | Slice offset | File offset | VM address |
+|---|---:|---:|---:|
+| `AVE_Client_DispatchCmd` | `0x64958` | `0x2cd8c8` | `0xfffffff0072d18c8` |
+| `AVE_Client_HandleAllCmds` | `0x64a65` | `0x2cd9d5` | `0xfffffff0072d19d5` |
+| `AVE_CHM_HandleAllCmds` | `0x5d438` | `0x2c63a8` | `0xfffffff0072ca3a8` |
+| `CondWait` | `0x7d13e` | `0x2e60ae` | `0xfffffff0072ea0ae` |
+| `CondTimedWait` | `0x7d1c6` | `0x2e6136` | `0xfffffff0072ea136` |
+| `LockCache` | `0x80c55` | `0x2e9bc5` | `0xfffffff0072edbc5` |
+| `UnlockCache` | `0x80c5f` | `0x2e9bcf` | `0xfffffff0072edbcf` |
+| `pClient->eKPIState` | `0x637ec` | `0x2cc75c` | `0xfffffff0072d075c` |
+| `pClient->eKPIState` | `0x63926` | `0x2cc896` | `0xfffffff0072d0896` |
+| `pClient->eKPIState` | `0x644fe` | `0x2cd46e` | `0xfffffff0072d146e` |
+| `AVE_Client_CreateCmd` | `0x6468b` | `0x2cd5fb` | `0xfffffff0072d15fb` |
+| `AVE_Client_CreateCmd` | `0x64737` | `0x2cd6a7` | `0xfffffff0072d16a7` |
+| `AVE_Client_DestroyCmd` | `0x646e3` | `0x2cd653` | `0xfffffff0072d1653` |
+| `AVE_Client_DestroyCmd` | `0x64798` | `0x2cd708` | `0xfffffff0072d1708` |
+
+These string locations narrow the static-analysis targets but do not identify their referencing instructions, containing functions, lock coverage, call order, or a race. A code-reference analysis/disassembly step is still required before drawing conclusions about synchronization or vulnerability status.
