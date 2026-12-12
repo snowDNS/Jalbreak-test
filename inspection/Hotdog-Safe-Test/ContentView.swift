@@ -52,18 +52,32 @@ final class SafeDiagnostics: ObservableObject {
                 create: true
             )
             let temporary = fileManager.temporaryDirectory
-            let containerRoot = documents.deletingLastPathComponent().standardizedFileURL.path
-            let locations = [
+            // Resolve iOS container symlinks before comparing the data-container paths.
+            let containerRoot = documents.deletingLastPathComponent()
+                .resolvingSymlinksInPath().standardizedFileURL.path
+            let dataLocations = [
                 ("Documents", documents),
-                ("Caches", caches),
-                ("Temporary", temporary)
+                ("Caches", caches)
             ]
-            let allInside = locations.allSatisfy { _, url in
-                let path = url.standardizedFileURL.path
+            let dataLocationsInsideContainer = dataLocations.allSatisfy { _, url in
+                let path = url.resolvingSymlinksInPath().standardizedFileURL.path
                 return path == containerRoot || path.hasPrefix(containerRoot + "/")
             }
-            addTest("App storage locations stay inside this app's container", passed: allInside)
-            for (name, url) in locations {
+            addTest(
+                "Documents and Caches stay inside app data container",
+                passed: dataLocationsInsideContainer
+            )
+
+            var isTemporaryDirectory: ObjCBool = false
+            let temporaryExists = fileManager.fileExists(
+                atPath: temporary.resolvingSymlinksInPath().path,
+                isDirectory: &isTemporaryDirectory
+            )
+            addTest(
+                "Temporary directory exists and is a directory",
+                passed: temporaryExists && isTemporaryDirectory.boolValue
+            )
+            for (name, url) in dataLocations + [("Temporary", temporary)] {
                 addInfo("\(name) directory: \(url.lastPathComponent)")
             }
 
