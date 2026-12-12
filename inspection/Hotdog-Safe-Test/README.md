@@ -29,3 +29,15 @@ A user-run test on an iPhone 12 (iPhone13,2, A14 / arm64e) reported:
 4. Build and run on a test device. This is a safe diagnostics shell, **not a jailbreak** and does not validate the Hotd0g vulnerability.
 
 Do not add the original Hotd0gShim.m or its bridging header to this safe target.
+
+
+## Read-only copyfile symbol provenance check
+
+The diagnostics now performs a dynamic-loader lookup for the public `copyfile` symbol in the current app process and, when available, reports the loaded image path returned by `dladdr`.
+
+- It does not invoke `copyfile`.
+- It does not read or write protected system paths.
+- It does not inspect another app's container or attempt a sandbox escape.
+- A successful lookup proves only that the symbol is visible to this process and identifies the image reported by the runtime loader. It does **not** prove that the iOS 27 beta 1 implementation is vulnerable or that CVE-2026-86966 is reachable.
+
+**Status:** source change committed; build and on-device result are pending. Do not count this as a test pass until the updated app is built and run on the exact iPhone 12 / 24A5355q target.
