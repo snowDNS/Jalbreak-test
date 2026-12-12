@@ -1,4 +1,4 @@
-name: iOS Simulator Build
+name: iOS Build
 
 on:
   push:
@@ -22,6 +22,7 @@ jobs:
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate
+
       - name: Build for iOS Simulator
         run: |
           xcodebuild \
@@ -29,13 +30,43 @@ jobs:
             -scheme HotdogSafeTest \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build \
+            -derivedDataPath build-simulator \
             CODE_SIGNING_ALLOWED=NO \
             build
+
       - name: Upload simulator app
         uses: actions/upload-artifact@v4
         with:
           name: HotdogSafeTest-iOS-Simulator
-          path: build/Build/Products/Debug-iphonesimulator/HotdogSafeTest.app
+          path: build-simulator/Build/Products/Debug-iphonesimulator/HotdogSafeTest.app
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Build for physical iOS devices (unsigned)
+        run: |
+          xcodebuild \
+            -project HotdogSafeTest.xcodeproj \
+            -scheme HotdogSafeTest \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            -derivedDataPath build-device \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="build-device/Build/Products/Release-iphoneos/HotdogSafeTest.app"
+          test -d "$APP_PATH"
+          mkdir -p ipa/Payload
+          cp -R "$APP_PATH" ipa/Payload/
+          cd ipa
+          /usr/bin/zip -qry ../HotdogSafeTest-unsigned.ipa Payload
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: HotdogSafeTest-unsigned-IPA
+          path: HotdogSafeTest-unsigned.ipa
           if-no-files-found: error
           retention-days: 7
