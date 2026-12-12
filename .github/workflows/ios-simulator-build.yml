@@ -6,6 +6,7 @@ on:
       - inspection-unpacked
     paths:
       - "inspection/Hotdog-Safe-Test/**"
+      - "inspection/Hotdog-Safe-Test/README.md"
       - "project.yml"
       - ".github/workflows/ios-simulator-build.yml"
   workflow_dispatch:
