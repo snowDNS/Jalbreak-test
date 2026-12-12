@@ -1,6 +1,37 @@
 import SwiftUI
 import Foundation
 import Darwin
+import MachO
+
+
+private func loadedImageUUID(for imagePath: String) -> String? {
+    for index in 0..<_dyld_image_count() {
+        guard let rawName = _dyld_get_image_name(index),
+              String(cString: rawName) == imagePath,
+              let headerPointer = _dyld_get_image_header(index) else {
+            continue
+        }
+
+        let header = UnsafeRawPointer(headerPointer)
+        let magic = header.assumingMemoryBound(to: mach_header_64.self).pointee.magic
+        guard magic == MH_MAGIC_64 else { return nil }
+
+        let commandCount = header.assumingMemoryBound(to: mach_header_64.self).pointee.ncmds
+        var commandPointer = header.advanced(by: MemoryLayout<mach_header_64>.size)
+
+        for _ in 0..<commandCount {
+            let command = commandPointer.assumingMemoryBound(to: load_command.self).pointee
+            if command.cmd == LC_UUID {
+                let uuidCommand = commandPointer.assumingMemoryBound(to: uuid_command.self).pointee
+                return uuidCommand.uuid.map { String(format: "%02X", $0) }.joined()
+            }
+            guard command.cmdsize >= MemoryLayout<load_command>.size else { return nil }
+            commandPointer = commandPointer.advanced(by: Int(command.cmdsize))
+        }
+        return nil
+    }
+    return nil
+}
 
 @MainActor
 final class SafeDiagnostics: ObservableObject {
@@ -45,7 +76,15 @@ final class SafeDiagnostics: ObservableObject {
                 if dladdr(UnsafeRawPointer(symbol), &symbolInfo) != 0,
                    let imageName = symbolInfo.dli_fname {
                     addTest("copyfile symbol resolves in current process", passed: true)
-                    addInfo("copyfile symbol image: \(String(cString: imageName))")
+                    let resolvedImagePath = String(cString: imageName)
+                    addInfo("copyfile symbol image: \(resolvedImagePath)")
+                    if let imageUUID = loadedImageUUID(for: resolvedImagePath) {
+                        addTest("copyfile image Mach-O UUID available", passed: true)
+                        addInfo("copyfile image UUID: \(imageUUID)")
+                    } else {
+                        addTest("copyfile image Mach-O UUID available", passed: false)
+                        addInfo("The loaded image UUID could not be read from its in-memory Mach-O header.")
+                    }
                 } else {
                     addTest("copyfile symbol image lookup", passed: false)
                 }
