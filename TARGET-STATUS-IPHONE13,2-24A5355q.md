@@ -136,3 +136,15 @@ A further bounds-checked parse of the AppleAVE2 Mach-O header and load commands 
 - Range check against the decompressed kernelcache: passed (`dataoff + datasize <= file size`).
 
 This verifies the location and bounds of the function-starts payload only. The payload has **not yet been decoded in this observation**, so no new function count, function address, or symbol-name conclusion is inferred from this command output. The next step is to decode its ULEB128 deltas and independently validate the address base against the kext's segment layout.
+
+
+## AppleAVE2 function-starts table decoded — 2026-12-12
+
+The on-device ULEB128 decoder processed the 4,880-byte `LC_FUNCTION_STARTS` payload at file offset `65,487,488`:
+- Decoded function-start deltas: `2,994`.
+- Zero terminator found after `4,879` bytes; one trailing byte remains within the declared payload.
+- First decoded delta / cumulative offset: `17,676,464` (`0x10db8b0`).
+- First cumulative offset resolves from the AppleAVE2 `__TEXT` VM base `0xfffffff00726cf70` to `0xfffffff008348820`, exactly the start of `__TEXT_EXEC.__text`.
+- Last cumulative offset: `19,538,644`. The `__TEXT_EXEC` range ends at cumulative offset `19,538,688` relative to the `__TEXT` base, so the final start lies 44 bytes before that range end.
+
+This independently validates the function-start address base as the kext's `__TEXT` VM address and confirms that the decoded starts span the executable text range. The table gives function boundaries/starts, **not function names**. It does not by itself reveal the external-method dispatch table, lock coverage, object lifetime, or a race condition. The 2,994 count agrees with the earlier inventory, now backed by the user's raw decode output.
