@@ -79,7 +79,6 @@ GitHub Actions run [48977331912](https://github.com/snowDNS/Jalbreak-test/action
 
 The device IPA artifact is unsigned and is not installable as-is; signing and a matching provisioning profile are still required.
 
-
 ## Loaded libcopyfile Mach-O identity — physical-device confirmation
 
 A follow-up user-run test on the same iPhone 12 and exact iOS 27.0 beta 1 build successfully parsed the `LC_UUID` from the Mach-O image identified by the runtime loader:
@@ -92,3 +91,17 @@ A follow-up user-run test on the same iPhone 12 and exact iOS 27.0 beta 1 build 
 - Scope: current process and this app's own sandbox only.
 
 This is a user-reported on-device runtime observation, not an independently extracted or cryptographically verified firmware file. The UUID identifies the loaded Mach-O image; it does not establish a vulnerable version or CVE status. The next provenance step is to correlate this exact UUID against a model-matched `iPhone13,2 / 24A5355q` firmware artifact or authoritative build metadata.
+
+## Offline Mach-O UUID verifier
+
+A read-only helper is available at [tools/verify_macho_uuid.py](tools/verify_macho_uuid.py). It accepts an already extracted thin Mach-O image, prints its UUID and SHA-256, and compares the UUID with the physical-device observation above.
+
+After extracting `libcopyfile.dylib` from the target dyld shared cache, run:
+
+```sh
+python3 inspection/Hotdog-Safe-Test/tools/verify_macho_uuid.py ./ios27-beta1-libcopyfile/libcopyfile.dylib
+```
+
+To compare a different known UUID, pass `--expected-uuid UUID`. Exit code 0 means the UUID matches; 1 means it does not; 2 means the file could not be parsed. The helper does not download firmware, extract caches, or access the device. It supports thin 32-bit/64-bit Mach-O images; if the extracted file is a universal/fat image, first select/extract the required architecture with an Apple or IPSW inspection utility.
+
+A matching UUID would link the extracted image's build identity to the on-device observation. Record the printed SHA-256 and the exact IPSW/build provenance separately. Neither a UUID nor a hash alone proves CVE-2026-86966 or exploitability.
