@@ -7,13 +7,20 @@
 - OS string: Version 27.0 (Build 24A5355q)
 - Environment: physical device
 - UID: 501
-- Safe diagnostics: 7 PASS / 0 FAIL
+- Safe diagnostics: **9 PASS / 0 FAIL**
+
+## Confirmed runtime observations
+- Bundle identifier: `com.snowdns.hotdogsafetest`
+- Public `copyfile` symbol resolves in the current process.
+- Runtime image reported by `dladdr`: `/usr/lib/system/libcopyfile.dylib`.
+- The app-owned-file `copyfile` smoke test successfully copied file data and cleaned up its test files.
+- Documents and Caches remained inside the app data container; temporary directory checks and app-owned read/write tests passed.
 
 ## Firmware identification
 Build 24A5355q is listed in public firmware catalogs as **iOS 27.0 beta 1**. It is not the public iOS 27.0 release build. The precise build number is therefore more useful than the marketing version alone.
 
 ## Research boundaries
-This baseline is identification data, not evidence of a vulnerability. The app has only tested its own container and normal file operations. It has not tested access to other apps, escaped the sandbox, or obtained elevated privileges.
+This baseline is identification and normal-API test data, not evidence of a vulnerability. The app has only tested its own container and normal file operations. It has not tested access to other apps, escaped the sandbox, or obtained elevated privileges.
 
 Before making a compatibility claim:
 1. Reconfirm the exact build number in Settings > General > About.
