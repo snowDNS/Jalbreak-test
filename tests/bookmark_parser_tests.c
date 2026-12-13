@@ -7,7 +7,7 @@
 
 #define HEADER_OFFSET 16u
 #define FIRST_TOC_OFFSET 4u
-#define TABLE_SIZE 32u
+#define TABLE_SIZE 44u
 
 static void put32(uint8_t *p, uint32_t value) {
     p[0] = (uint8_t)value;
@@ -19,9 +19,11 @@ static void put32(uint8_t *p, uint32_t value) {
 static size_t make_bookmark(uint8_t *bytes, size_t capacity,
                             uint32_t table_count, int include_key,
                             uint32_t record_type, uint32_t record_len) {
-    size_t record_offset = FIRST_TOC_OFFSET + (size_t)table_count * TABLE_SIZE;
-    size_t record_base = HEADER_OFFSET + record_offset;
-    size_t total = record_base + 8u + record_len;
+    size_t replacement_offset = FIRST_TOC_OFFSET + (size_t)table_count * TABLE_SIZE;
+    size_t replacement_base = HEADER_OFFSET + replacement_offset;
+    size_t nested_offset = replacement_offset + 12u;
+    size_t nested_base = HEADER_OFFSET + nested_offset;
+    size_t total = nested_base + 8u + record_len;
     if (total > capacity) return 0;
 
     memset(bytes, 0, capacity);
@@ -31,22 +33,29 @@ static size_t make_bookmark(uint8_t *bytes, size_t capacity,
 
     for (uint32_t i = 0; i < table_count; i++) {
         size_t base = HEADER_OFFSET + FIRST_TOC_OFFSET + (size_t)i * TABLE_SIZE;
-        put32(bytes + base, 12u + 12u);
+        put32(bytes + base, 12u + 24u);
         put32(bytes + base + 4, 0xfffffffeu);
         put32(bytes + base + 8, 100u + i);
         put32(bytes + base + 12,
               i + 1u < table_count ? FIRST_TOC_OFFSET + (i + 1u) * TABLE_SIZE : 0u);
-        put32(bytes + base + 16, 1u);
+        put32(bytes + base + 16, 2u);
         put32(bytes + base + 20,
               (i == 0 && include_key) ? 0x2070u : (0x1000u + i));
-        put32(bytes + base + 24, (uint32_t)record_offset);
+        put32(bytes + base + 24, (uint32_t)replacement_offset);
         put32(bytes + base + 28, 0u);
+        put32(bytes + base + 32, 0x2071u);
+        put32(bytes + base + 36, (uint32_t)nested_offset);
+        put32(bytes + base + 40, 0u);
     }
 
-    put32(bytes + record_base, record_len);
-    put32(bytes + record_base + 4, record_type);
+    put32(bytes + replacement_base, 4u);
+    put32(bytes + replacement_base + 4, 0x0101u);
+    memcpy(bytes + replacement_base + 8u, "old!", 4u);
+
+    put32(bytes + nested_base, record_len);
+    put32(bytes + nested_base + 4, record_type);
     for (uint32_t i = 0; i < record_len; i++) {
-        bytes[record_base + 8u + i] = (uint8_t)('a' + (i % 26u));
+        bytes[nested_base + 8u + i] = (uint8_t)('a' + (i % 26u));
     }
     return total;
 }
