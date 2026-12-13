@@ -123,7 +123,8 @@ public enum ArchiveBudget {
 
         let archive = try Archive(url: url, accessMode: .read)
         var entryCount = 0
-        var totalExpanded: UInt64 = 0
+        var declaredExpanded: UInt64 = 0
+        var actualExpanded: UInt64 = 0
         var seen = Set<String>()
 
         for entry in archive {
@@ -137,7 +138,7 @@ public enum ArchiveBudget {
                 expandedBytes: entry.uncompressedSize,
                 kind: kind(for: entry)
             )
-            try validate(metadata, total: &totalExpanded, seen: &seen, limits: limits)
+            try validate(metadata, total: &declaredExpanded, seen: &seen, limits: limits)
 
             let outputURL = try destinationURL(for: entry.path, under: destination)
             switch entry.type {
@@ -153,8 +154,7 @@ public enum ArchiveBudget {
 
                 var fileData = Data()
                 var actualEntryBytes: UInt64 = 0
-                let remainingAggregate = limits.maximumExpandedBytes - totalExpanded
-                let checksum = try archive.extract(
+                                let checksum = try archive.extract(
                     entry,
                     bufferSize: 64 * 1024,
                     consumer: { chunk in
@@ -163,13 +163,13 @@ public enum ArchiveBudget {
                             throw ArchiveBudgetError.entryTooLarge(entry.path)
                         }
 
-                        let (nextAggregate, aggregateOverflow) = totalExpanded.addingReportingOverflow(UInt64(chunk.count))
+                        let (nextAggregate, aggregateOverflow) = actualExpanded.addingReportingOverflow(UInt64(chunk.count))
                         guard !aggregateOverflow, nextAggregate <= limits.maximumExpandedBytes else {
                             throw ArchiveBudgetError.expandedSizeExceeded
                         }
 
                         actualEntryBytes = nextEntry
-                        totalExpanded = nextAggregate
+                        actualExpanded = nextAggregate
                         fileData.append(chunk)
                     }
                 )
