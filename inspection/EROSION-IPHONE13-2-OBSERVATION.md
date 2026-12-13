@@ -80,3 +80,59 @@ Interpretation limited to the supplied output:
 
 - Erosion README: https://github.com/jailbreakdotparty/Erosion/blob/main/README.md
 - Official FAQ says greyed-out PosterBoard/Dialer tools mean required container hashes were not found; raise Container Fetching Intensity in Settings and re-fetch.
+
+
+## Follow-up: SystemGroup container metadata inspection (user-provided)
+
+The user used Erosion's File Browser on the same reported device and supplied screenshots and Text Viewer output.
+
+### Browser enumeration
+
+The SystemGroup list visibly included entries whose truncated labels corresponded to:
+- `com.apple.powerlog`
+- `com.apple.osanalytics`
+- `com.apple.lsd.iconscache`
+- `com.apple.bluetooth`
+- `com.apple.geod`
+- `com.apple.osanalytics` and other Apple SystemGroup identifiers.
+
+The screenshots establish that the app UI displayed these directory entries. They do not independently establish that every listed directory can be opened or that its application data is readable.
+
+### First metadata file: powerlog
+
+The user opened a MobileContainerManager metadata plist associated with the SystemGroup container for `systemgroup.com.apple.powerlog`. The File Info screen reported:
+- File name: `.com.apple.mobile_container_manager.metadata.plist`
+- Size: 442 bytes
+- UTType: `com.apple.property-list`
+- POSIX mode: `0644`
+- Owner/group shown: `root:wheel`
+- Readable indicator: checked; writable and executable indicators: unchecked.
+
+The user pasted a Text Viewer rendering beginning with the binary plist signature `bplist00` and containing these readable strings:
+- `MCMMetadataContentClass`: `systemgroup.com.apple.powerlog`
+- `MCMMetadataCreator`: `com.apple.PerfPowerServices`
+- `MCMMetadataSchemaVersion`: `78`
+- UUID-like value: `393E1C0B-2987-421E-B4EE-654B30FAB1DE`
+
+### Second metadata file: osanalytics
+
+The user then supplied another Text Viewer rendering beginning with `bplist00`, containing:
+- `MCMMetadataContentClass`: `systemgroup.com.apple.osanalytics`
+- `MCMMetadataCreator`: `com.apple.analyticsd`
+- `MCMMetadataSchemaVersion`: `78`
+- UUID-like value: `C118CD9E-29F5-4D8E-BF19-12B7804A37AC`
+
+The associated screenshots showed a metadata plist of 442 bytes and POSIX mode `0644`, with owner/group `root:wheel`. The screenshots and copied text are user-provided observations, not independently acquired artifacts.
+
+### Interpretation and limits
+
+- These observations are consistent with reading the small MobileContainerManager metadata plist for at least two SystemGroup containers through Erosion's File Browser.
+- Such metadata identifies the container class/identifier and creator; it is not the protected payload of the corresponding service.
+- A file's owner being `root` does not mean the Erosion process is running as root.
+- POSIX mode `0644` permits ordinary read access to the file; it does not demonstrate bypass of a denied permission.
+- The user reported that opening a separate `Library` directory under `com.apple.lsd.iconscache` did not work; its File Info screen displayed mode `0000`. Another file in that container displayed mode `0600`. The File Info UI also showed inconsistent readable/writable/executable checkmarks for the `0000` directory, so those checkmarks should not be treated as authoritative.
+- The evidence supports successful display of container metadata and at least two readable metadata plist contents. It does not establish access to protected service data, arbitrary file reads, writes, root, kernel access, persistence, or a full jailbreak.
+
+### Next safe validation
+
+If continuing, compare only another container's public-style MobileContainerManager metadata plist via the app's read-only viewer. Record the exact path, size, mode, and whether the content opens. Do not attempt to bypass mode `0000`/ `0600`, change permissions, or inspect personal records, credentials, or protected service data.
