@@ -49,18 +49,31 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Package unsigned app
+      - name: Package unsigned app and IPA
         run: |
-          mkdir -p build/artifacts
-          ditto -c -k --sequesterRsrc --keepParent \
-            build/DerivedData/Build/Products/Debug-iphoneos/OwnedFilesScopeProbe.app \
+          set -euo pipefail
+          mkdir -p build/artifacts build/unsigned-ipa/Payload
+          APP_PATH="build/DerivedData/Build/Products/Debug-iphoneos/OwnedFilesScopeProbe.app"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" \
             build/artifacts/OwnedFilesScopeProbe-unsigned.zip
+          ditto "$APP_PATH" build/unsigned-ipa/Payload/OwnedFilesScopeProbe.app
+          (cd build/unsigned-ipa && ditto -c -k --sequesterRsrc Payload \
+            "$GITHUB_WORKSPACE/build/artifacts/OwnedFilesScopeProbe-unsigned.ipa")
+          unzip -l build/artifacts/OwnedFilesScopeProbe-unsigned.ipa
 
       - name: Upload unsigned app
         uses: actions/upload-artifact@v4
         with:
           name: OwnedFilesScopeProbe-unsigned
           path: build/artifacts/OwnedFilesScopeProbe-unsigned.zip
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload unsigned IPA for AltStore signing
+        uses: actions/upload-artifact@v4
+        with:
+          name: OwnedFilesScopeProbe-unsigned-IPA
+          path: build/artifacts/OwnedFilesScopeProbe-unsigned.ipa
           if-no-files-found: error
           retention-days: 7
 
