@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 @main
@@ -13,24 +14,21 @@ struct ProbeView: View {
     @State private var startTrue = 0
     @State private var stopCalls = 0
     @State private var importedCount = 0
-    @State private var showingImporter = false
-
-    // Accept ordinary text and Apple property-list files, including .plist.
-    private let supportedTypes: [UTType] = [.plainText, .propertyList, .xml]
+    @State private var showingPicker = false
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Security-scope diagnostic")
                     .font(.title2.bold())
-                Text("Choose a file you own, such as a .txt or .plist file. This probe does not access other apps' containers or use private iOS APIs.")
+                Text("Choose a file you own, such as pairingFile.plist. This probe does not access other apps' containers or use private iOS APIs.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Text("Successful starts: \\(startTrue)")
-                Text("Matching stop calls: \\(stopCalls)")
-                Text("Files tested: \\(importedCount)")
+                Text("Successful starts: \(startTrue)")
+                Text("Matching stop calls: \(stopCalls)")
+                Text("Files tested: \(importedCount)")
                 Button("Choose file from Files") {
-                    showingImporter = true
+                    showingPicker = true
                 }
                 .buttonStyle(.borderedProminent)
                 ScrollView {
@@ -42,31 +40,27 @@ struct ProbeView: View {
                 Spacer()
             }
             .padding()
-            .fileImporter(isPresented: $showingImporter,
-                          allowedContentTypes: supportedTypes,
-                          allowsMultipleSelection: false,
-                          onCompletion: handleImport)
-        }
-    }
-
-    private func handleImport(_ result: Result<[URL], Error>) {
-        switch result {
-        case .failure(let error):
-            report = "Picker error: \\(error.localizedDescription)"
-        case .success(let urls):
-            guard let url = urls.first else {
-                report = "No file selected."
-                return
+            .sheet(isPresented: $showingPicker) {
+                NativeDocumentPicker(
+                    onPick: { url in
+                        showingPicker = false
+                        runProbe(url)
+                    },
+                    onCancel: {
+                        showingPicker = false
+                        report = "File picker cancelled."
+                    }
+                )
+                .ignoresSafeArea()
             }
-            runProbe(url)
         }
     }
 
     private func runProbe(_ url: URL) {
         importedCount += 1
         var lines: [String] = []
-        lines.append("Test #\\(importedCount)")
-        lines.append("Selected filename: \\(url.lastPathComponent)")
+        lines.append("Test #\(importedCount)")
+        lines.append("Selected filename: \(url.lastPathComponent)")
         lines.append("No file contents or full paths are logged.")
 
         let started = url.startAccessingSecurityScopedResource()
@@ -79,9 +73,9 @@ struct ProbeView: View {
 
         do {
             let data = try Data(contentsOf: url)
-            lines.append("Read while scope active: success (\\(data.count) bytes)")
+            lines.append("Read while scope active: success (\(data.count) bytes)")
         } catch {
-            lines.append("Read while scope active: failed (\\(error.localizedDescription))")
+            lines.append("Read while scope active: failed (\(error.localizedDescription))")
         }
 
         if started {
@@ -94,11 +88,51 @@ struct ProbeView: View {
             _ = try Data(contentsOf: url)
             lines.append("Read after stop: success (may be normal for cached/already-accessible URLs)")
         } catch {
-            lines.append("Read after stop: failed (\\(error.localizedDescription))")
+            lines.append("Read after stop: failed (\(error.localizedDescription))")
         }
 
-        lines.append("Balance so far: successful starts = \\(startTrue), matching stops = \\(stopCalls)")
-        lines.append("Interpretation: basic file-importer lifecycle probe only; not a sandbox-escape test.")
-        report = lines.joined(separator: "\\n")
+        lines.append("Balance so far: successful starts = \(startTrue), matching stops = \(stopCalls)")
+        lines.append("Interpretation: basic user-selected file lifecycle probe only; not a sandbox-escape test.")
+        report = lines.joined(separator: "\n")
+    }
+}
+
+private struct NativeDocumentPicker: UIViewControllerRepresentable {
+    let onPick: (URL) -> Void
+    let onCancel: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPick: onPick, onCancel: onCancel)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: false)
+        picker.delegate = context.coordinator
+        picker.allowsMultipleSelection = false
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let onPick: (URL) -> Void
+        private let onCancel: () -> Void
+
+        init(onPick: @escaping (URL) -> Void, onCancel: @escaping () -> Void) {
+            self.onPick = onPick
+            self.onCancel = onCancel
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            guard let url = urls.first else {
+                onCancel()
+                return
+            }
+            onPick(url)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onCancel()
+        }
     }
 }
