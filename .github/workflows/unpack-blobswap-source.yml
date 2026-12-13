@@ -1,0 +1,73 @@
+name: Unpack BlobSwap source for inspection
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/unpack-blobswap-source.yml
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Safely extract BlobSwap source (never execute archive contents)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import stat
+
+          archive = Path("blobswap-commit-99d8e2e2f38c52ab5a96fd56082b70538ab7870b.zip")
+          if not archive.is_file():
+              raise SystemExit("BlobSwap source archive was not found")
+
+          destination = Path("inspection/blobswap-source")
+          destination.mkdir(parents=True, exist_ok=True)
+          total = 0
+          count = 0
+
+          with ZipFile(archive) as zf:
+              for item in zf.infolist():
+                  name = item.filename
+                  path = PurePosixPath(name)
+                  mode = item.external_attr >> 16
+                  if path.is_absolute() or ".." in path.parts or not path.parts:
+                      raise SystemExit(f"Unsafe archive path: {name}")
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Symlink not allowed: {name}")
+                  if item.is_dir():
+                      continue
+                  total += item.file_size
+                  count += 1
+                  if total > 40 * 1024 * 1024 or count > 1000:
+                      raise SystemExit("Archive exceeds inspection limits")
+                  target = destination.joinpath(*path.parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with zf.open(item) as src, target.open("wb") as dst:
+                      dst.write(src.read())
+
+          print(f"Extracted {count} files ({total} bytes) into {destination}")
+          for item in sorted(destination.rglob("*")):
+              if item.is_file():
+                  print(item.relative_to(destination))
+          PY
+
+      - name: Publish extracted source on an inspection-only branch
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan blobswap-source-inspection
+          git rm -rf . >/dev/null 2>&1 || true
+          git add inspection/blobswap-source/
+          git commit -m "Unpack BlobSwap source for static inspection"
+          git push --force origin blobswap-source-inspection
