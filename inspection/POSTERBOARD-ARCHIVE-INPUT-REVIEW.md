@@ -7,14 +7,14 @@ Review branch: `audit/appstate-token-lifecycle`
 
 ## Scope
 
-Static review of the archived `poster.swift`, `tendies.swift`, `PosterView.swift`, `TendiesView.swift`, `AppState.swift`, and `keepalive.swift`, plus the pinned ZIPFoundation dependency. This is source-level analysis and controlled testing of an isolated validator only. No exploit, sandbox bypass, cross-app access, or modification of system data was attempted.
+Static review of the archived `poster.swift`, `tendies.swift`, `PosterView.swift`, `TendiesView.swift`, `AppState.swift`, and `keepalive.swift`, plus controlled tests against the pinned ZIPFoundation 0.9.21 dependency. All test archives and extraction destinations are synthetic and owned by the test process. No sandbox bypass, cross-app access, or modification of system data was attempted.
 
 ## Findings
 
 ### PB-01 — Archive and download processing has no explicit resource budgets
 
-**Status:** Confirmed missing defensive limits in the reviewed call path; denial-of-service impact remains unverified.  
-**Priority:** Medium hardening issue; not currently a demonstrated security vulnerability.
+**Status:** Confirmed missing defensive limits and a reproducible mismatch between declared ZIP size metadata and actual extracted bytes. Resource-exhaustion impact on a real iPhone remains unmeasured.  
+**Priority:** Security-relevant resource-exhaustion weakness in a user-mediated import path; no device crash or broader denial of service has been demonstrated.
 
 Evidence:
 - `PosterView` exposes a document picker for multiple `.data` files and adds selected URLs to `state.poster_files`; the Apply action passes those URLs to `pb.apply(at:)`. This establishes a user-mediated path for externally supplied archives.
@@ -29,9 +29,11 @@ Input/reachability assessment:
 - The built-in catalog URLs are fixed to the public `SerStars/Nugget-Wallpapers` GitHub raw-content repository in this snapshot. A remote attacker would need control of that content/source or need to persuade a user to import a supplied archive; arbitrary remote reachability is not established by this code alone.
 
 Impact assessment:
-- A very large catalog response, download, or highly compressed archive could consume excessive memory, disk space, or processing time.
-- The archive must enter the app's import path; this is not evidence of remote code execution or access outside the app's authorized filesystem scope.
-- Actual impact depends on platform resource limits, ZIPFoundation behavior, and whether an attacker can control an archive that a user imports. No crash, device-wide denial of service, or repeatable resource-exhaustion impact has been demonstrated.
+- A controlled regression test creates a ZIP containing 65,536 bytes, then changes only the central-directory uncompressed-size field to 1 byte. With a 64-byte per-entry and aggregate metadata budget, `ArchiveBudget.inspect` accepts the archive because it trusts the declared size.
+- The same fixture passed to ZIPFoundation 0.9.21 `FileManager.unzipItem(at:to:)` produces the full 65,536-byte file. This is a reproducible 65,536:1 difference between the declared uncompressed size and actual output in the exact extraction API used by the archived app.
+- The bounded streaming extractor rejects the same fixture as soon as the actual decompressed chunk exceeds 64 bytes and removes its temporary destination.
+- This confirms that a metadata-only preflight cannot enforce an expansion budget and that the archived app's unbounded `unzipItem` call has no application-level output ceiling. It does not by itself prove a device crash, sustained device-wide denial of service, remote exploitability, code execution, or access outside the app's authorized filesystem scope.
+- The import path is user-mediated: a user must select an external archive or import a catalog item. Real-device resource impact and practical attacker delivery remain untested.
 
 Recommended hardening:
 - Enforce maximum catalog and archive download sizes before buffering.
@@ -41,11 +43,11 @@ Recommended hardening:
 
 ### PB-01 validation work — isolated archive-budget harness
 
-An isolated Swift Package at `tests/PosterArchiveHarness` exercises ZIPFoundation 0.9.21 against synthetic archives in temporary test directories. It covers compressed archive size, entry count, per-entry and aggregate expanded size, unsafe paths, duplicate paths, symbolic links, and acceptance of a small ordinary archive.
+An isolated Swift Package at `tests/PosterArchiveHarness` exercises ZIPFoundation 0.9.21 against synthetic archives in temporary test directories. The suite has **11 passing tests**, including compressed archive size, entry count, per-entry and aggregate expanded size, unsafe paths, duplicate paths, symbolic links, ordinary extraction, failure cleanup, and a forged central-directory size fixture.
 
-The validator now checks the compressed file size before opening the archive and checks entry count incrementally rather than first creating a second metadata array. This is a candidate hardening component only; it is **not integrated into the archived app**. ZIPFoundation must still open the archive to expose its entries, so a production implementation also needs a download/file-size ceiling before archive parsing and must enforce expanded-byte limits during extraction, not only in a metadata preflight.
+The key regression test demonstrates that metadata preflight accepts a 65,536-byte payload declared as 1 byte under a 64-byte budget, while `FileManager.unzipItem` writes all 65,536 bytes. A second test verifies that the bounded streaming extractor rejects the same fixture and removes the destination directory. The test run is green on GitHub Actions macOS ARM64: [run 49089135471](https://github.com/snowDNS/Jalbreak-test/actions/runs/49089135471), commit `d89db65b8673da9fbdbf037ec25fa56ac2dde8af`.
 
-The initial harness run passed before the latest compressed-size preflight test was added. The latest CI run for the expanded test set is pending at the time of this report update. Passing these tests would validate the isolated guard's stated behavior, not prove the original app is exploitable or that the app has been fixed.
+The bounded extractor is a candidate hardening component only; it is **not integrated into the archived app**. It counts actual decompressed chunks and caps per-entry and aggregate output. The original app still uses the unbounded `FileManager.unzipItem` call. The test proves the size-accounting gap and a reproducible output-budget bypass, but not a real-device crash or device-wide denial of service.
 
 ### PB-02 — Imported descriptor structure is weakly validated before copy
 
@@ -101,6 +103,6 @@ Recommended hardening:
 
 ## Overall conclusion
 
-This pass found concrete hardening gaps around archive resource limits and descriptor validation, plus a low-priority keep-alive timer lifecycle defect. It did **not** establish an exploitable vulnerability, sandbox escape, privilege escalation, or cross-app data access.
+This pass found a reproducible archive expansion accounting weakness in the exact ZIPFoundation extraction API used by the archived import path, in addition to descriptor-validation gaps and a low-priority keep-alive timer lifecycle defect. The demonstrated impact is bounded to the test: 65,536 actual bytes are extracted despite a 1-byte central-directory declaration and a 64-byte metadata budget. This supports reporting PB-01 as a confirmed resource-limit bypass in the import path, with user interaction required. It does **not** establish a real-device crash, device-wide denial of service, remote unauthenticated exploitability, sandbox escape, privilege escalation, code execution, or cross-app data access.
 
-The ZIPFoundation version check is important: the archived dependency is already newer than the fixed release for CVE-2023-39138, and the reviewed extraction call uses the library's destination-contained symlink default. The immediate next step is to finish the expanded synthetic test run, then design a small bounded extraction/cleanup test in a test-owned temporary directory. A security vulnerability should only be claimed if a controlled, repeatable impact is demonstrated through the real import path.
+The ZIPFoundation version check remains important: the archived dependency is newer than the fixed release for CVE-2023-39138, and the reviewed extraction call uses the library's destination-contained symlink default. The new bounded streaming extractor rejects the controlled mismatch and cleans up its temporary output, but it is a candidate fix only and has not been integrated into the archived app. The next step is to validate the bounded extraction design against additional malformed-but-small fixtures, then prepare a minimal patch proposal for the import path.
