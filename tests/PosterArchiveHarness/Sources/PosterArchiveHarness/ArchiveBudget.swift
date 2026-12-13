@@ -2,15 +2,18 @@ import Foundation
 import ZIPFoundation
 
 public struct ArchiveBudgetLimits: Equatable {
+    public let maximumArchiveBytes: UInt64
     public let maximumEntries: Int
     public let maximumExpandedBytes: UInt64
     public let maximumEntryBytes: UInt64
 
     public init(
+        maximumArchiveBytes: UInt64 = 32 * 1024 * 1024,
         maximumEntries: Int = 256,
         maximumExpandedBytes: UInt64 = 64 * 1024 * 1024,
         maximumEntryBytes: UInt64 = 16 * 1024 * 1024
     ) {
+        self.maximumArchiveBytes = maximumArchiveBytes
         self.maximumEntries = maximumEntries
         self.maximumExpandedBytes = maximumExpandedBytes
         self.maximumEntryBytes = maximumEntryBytes
@@ -36,6 +39,8 @@ public struct ArchiveEntryMetadata: Equatable {
 }
 
 public enum ArchiveBudgetError: Error, Equatable {
+    case archiveTooLarge
+    case archiveSizeUnavailable
     case tooManyEntries
     case expandedSizeExceeded
     case entryTooLarge(String)
@@ -65,6 +70,16 @@ public enum ArchiveBudget {
         archiveAt url: URL,
         limits: ArchiveBudgetLimits = ArchiveBudgetLimits()
     ) throws {
+        // Check the compressed file size before ZIPFoundation opens its
+        // directory and before any archive bytes are loaded for extraction.
+        let values = try? url.resourceValues(forKeys: [.fileSizeKey])
+        guard let fileSize = values?.fileSize, fileSize >= 0 else {
+            throw ArchiveBudgetError.archiveSizeUnavailable
+        }
+        guard UInt64(fileSize) <= limits.maximumArchiveBytes else {
+            throw ArchiveBudgetError.archiveTooLarge
+        }
+
         let archive = try Archive(url: url, accessMode: .read)
         var entryCount = 0
         var total: UInt64 = 0
