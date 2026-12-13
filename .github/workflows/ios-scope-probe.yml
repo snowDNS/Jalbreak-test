@@ -1,0 +1,65 @@
+name: iOS Scope Probe Build
+
+on:
+  push:
+    branches:
+      - test/ios-owned-files-diagnostics
+    paths:
+      - "device-test/**"
+      - "project.yml"
+      - ".github/workflows/ios-scope-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-scope-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project OwnedFilesScopeProbe.xcodeproj \
+            -scheme OwnedFilesScopeProbe \
+            -sdk iphoneos \
+            -configuration Debug \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package app artifact
+        run: |
+          mkdir -p build/artifacts
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/DerivedData/Build/Products/Debug-iphoneos/OwnedFilesScopeProbe.app \
+            build/artifacts/OwnedFilesScopeProbe-unsigned.zip
+
+      - name: Upload unsigned app
+        uses: actions/upload-artifact@v4
+        with:
+          name: OwnedFilesScopeProbe-unsigned
+          path: build/artifacts/OwnedFilesScopeProbe-unsigned.zip
+          if-no-files-found: error
+          retention-days: 7
