@@ -44,5 +44,30 @@ class AppStateSourceAudit(unittest.TestCase):
         )
 
 
+    def test_entitlement_helper_releases_copied_value_but_not_task(self):
+        utils = (SNAPSHOT / "exploit/utils.h").read_text()
+        self.assertIn("SecTaskCreateFromSelf(NULL)", utils)
+        self.assertIn("CFRelease(value)", utils)
+        self.assertNotIn("CFRelease(task)", utils)
+
+    def test_xpc_invalidation_handler_does_not_clear_cached_proxy(self):
+        xpc = (SNAPSHOT / "exploit/blob_swap.m").read_text()
+        handler = xpc.split("g_conn.invalidationHandler = ^{", 1)[1].split("};", 1)[0]
+        self.assertIn("xpc conn invalidated", handler)
+        self.assertNotIn("g_proxy = nil", handler)
+        self.assertNotIn("g_conn = nil", handler)
+
+    def test_grant_failure_is_not_returned_to_swift_call_site(self):
+        header = (SNAPSHOT / "exploit/blob_swap.h").read_text()
+        implementation = (SNAPSHOT / "exploit/blob_swap.m").read_text()
+        app_state = APP_STATE.split("func issue_token()", 1)[1].split(
+            "func respring()", 1
+        )[0]
+        self.assertRegex(header, r"void\\s+bs_grant\\s*\\(")
+        self.assertIn("void bs_grant(", implementation)
+        self.assertRegex(app_state, r"path\\.withCString\\s*\\{\\s*bs_grant\\(\\$0\\)\\s*\\}")
+        self.assertNotIn("guard", app_state.split("bs_grant", 1)[1].split("sandbox_extension_issue_file", 1)[0])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
