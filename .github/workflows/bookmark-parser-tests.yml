@@ -22,7 +22,7 @@ jobs:
       - name: Compile with sanitizers
         shell: bash
         run: |
-          SRC="inspection/blobswap-source/blobswap-commit-99d8e2e2f38c52ab5a96fd56082b70538ab7870b/blobswap/exploit"
+          SRC="blobswap/exploit"
           mkdir -p build
           clang -x c -std=c11 -Wall -Wextra -Werror \
             -fsanitize=address,undefined -fno-omit-frame-pointer \
