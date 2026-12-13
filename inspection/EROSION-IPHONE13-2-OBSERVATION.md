@@ -225,3 +225,25 @@ The public `pathleak.m` implementation describes inode enumeration using `fsgetp
 
 The user's observations are consistent with Erosion using a sandbox extension to access selected container paths, while File Info displays POSIX attributes and independent FileManager access checks. The observations do not establish root, kernel read/write, or unrestricted access to protected service data. Continue with source-level, read-only analysis and do not test against private service databases or diagnostic payloads.
 
+## Deeper native-source review — error paths and cleanup risks (2026-12-13)
+
+Reviewed the current Erosion copies of `WorseQuerySwift.swift`, `worse_query.m`, and `pathleak.m`, and compared the native files with the upstream `forcequitOS/worse_query` versions.
+
+### Confirmed behavior at a high level
+
+- `pathleak` obtains the filesystem identifier for a requested directory and enumerates inode numbers through `fsgetpath`, retaining paths matching the requested prefix and immediate-child shape. This discovers names/paths; it does not itself grant file-content access.
+- `worse_query` uses the app's own App Group container and Container Manager APIs to request a sandbox extension for a target path. It consumes the returned extension and returns a handle. This is a sandbox authorization mechanism, not a root credential or kernel jailbreak.
+- Erosion's Swift wrapper then performs separate Foundation readability and writability checks. A successful extension handle alone is not proof that every later operation on the target will succeed.
+
+### Additional source-level cleanup concerns (not device-tested)
+
+1. In Erosion's `getBIDFromXattr`, the handle-release call is bypassed when `getxattr` fails after a positive handle was obtained. This may leave an extension handle unreleased on that error path.
+2. In native `worse_query`, the App Group `Library/Caches` entry is removed before the temporary symlink is created. If symlink creation fails, that branch returns without calling the cleanup helper that recreates the Caches directory. This is a potential app-data integrity/cleanup issue in the error path.
+3. The native code also has several early-return branches; cleanup behavior differs by branch. These are source-review findings, not proof that a failure occurred on the user's device.
+
+Do not intentionally trigger these error paths on the user's phone. They could affect Erosion's own App Group cache state. Report findings to the maintainers with a minimal source reference instead of stress-testing or fault-injecting on a personal device.
+
+### Scope boundary
+
+No root escalation, kernel read/write, persistence, or access to private Bluetooth pairing records, diagnostics, analytics, or power telemetry was demonstrated. The next safe step is static review and responsible reporting, not trying additional protected containers or inducing exploit failures.
+
