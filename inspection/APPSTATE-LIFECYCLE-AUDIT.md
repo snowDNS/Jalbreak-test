@@ -96,9 +96,61 @@ temporary folder and files created by the tester inside the app's own test accou
 5. Run the tests on each supported iOS version. Do not test by probing other apps'
    containers or attempting to bypass the OS sandbox.
 
-## Status
 
-- Source review: complete for the listed call sites.
-- Runtime reproduction: not performed.
-- Fix: not applied to upstream app source.
+## Isolated lifecycle harness — test evidence
+
+A separate Swift Package was added at `tests/AppStateLifecycleHarness/`. It tests a
+small resource-ownership bookkeeping model through an injected mock; it does not call
+the archived app's APIs or change the archived BlobSwap source.
+
+The six passing XCTest cases cover:
+
+1. App-owned resources do not start or stop an external security scope.
+2. A successful document-picker start is paired with exactly one stop, including
+   repeated removal.
+3. A failed document-picker start is not retained and is never stopped.
+4. Clearing multiple resources stops only resources whose starts succeeded, and a
+   repeated clear is harmless.
+5. Duplicate registration does not start the same resource twice.
+6. Removing an unknown resource is a no-op.
+
+**CI evidence (2026-12-13):**
+- Pull-request run `49087901722` — AppState Lifecycle Harness: completed, success.
+- Pull-request run `49087901740` — AppState source audit: completed, success.
+- Push run `49087898427` — AppState source audit: completed, success.
+- The harness run executes `swift test` on macOS; the test source contains six
+  XCTest methods.
+
+**What this establishes:** the isolated bookkeeping model satisfies the listed mock-based
+unit tests, and the current PR checks are green.
+
+**What this does not establish:** that the archived BlobSwap implementation has been
+fixed, that its runtime behavior was reproduced, that `sandbox_extension_consume`
+has a particular release contract, or that any sandbox escape, cross-app access,
+privilege escalation, or jailbreak is possible. The harness is a safe design test,
+not a runtime exploit test.
+
+## Engineering recommendations after harness validation
+
+- **APL-01:** remove side effects from the computed `valid` property. Treat token
+  consumption as an explicit, owned lifecycle operation and verify the documented
+  platform contract before selecting any release behavior. Do not infer a release
+  function or handle semantics from this mock harness.
+- **APL-02:** represent the currently selected carrier together with explicit ownership
+  of any successful scope start; release only scopes this component actually started
+  when replacing or clearing the carrier.
+- **APL-03:** preserve resource provenance (app-owned vs document-picker) and successful
+  start state. Stop only successfully started scopes; app-owned downloads should not be
+  treated as picker grants.
+- Keep the harness independent from the archived source until a separately reviewed,
+  non-exploit implementation is available. Add adapter-level tests only for documented
+  public APIs and user-selected test files.
+
+## Updated status
+
+- Static source revalidation: complete for the listed call sites.
+- Isolated bookkeeping harness: six XCTest cases pass in GitHub Actions.
+- Current PR checks: source-audit and harness workflows completed successfully.
+- Runtime reproduction of the archived app: not performed.
+- Archived/upstream app source modified: no.
 - Security impact beyond resource-lifecycle correctness: unproven.
