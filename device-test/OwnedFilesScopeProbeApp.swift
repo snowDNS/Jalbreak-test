@@ -15,6 +15,7 @@ struct ProbeView: View {
     @State private var stopCalls = 0
     @State private var importedCount = 0
     @State private var showingPicker = false
+    @State private var hasSavedBookmark = UserDefaults.standard.data(forKey: "OwnedFilesScopeProbe.bookmark") != nil
 
     var body: some View {
         NavigationStack {
@@ -31,6 +32,14 @@ struct ProbeView: View {
                     showingPicker = true
                 }
                 .buttonStyle(.borderedProminent)
+                Button("Test saved bookmark after relaunch") {
+                    runSavedBookmarkProbe()
+                }
+                .buttonStyle(.bordered)
+                .disabled(!hasSavedBookmark)
+                Text(hasSavedBookmark ? "A bookmark is saved on this device." : "No saved bookmark yet.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 ScrollView {
                     Text(report)
                         .font(.system(.footnote, design: .monospaced))
@@ -56,12 +65,64 @@ struct ProbeView: View {
         }
     }
 
+    private func runSavedBookmarkProbe() {
+        guard let bookmark = UserDefaults.standard.data(forKey: "OwnedFilesScopeProbe.bookmark") else {
+            report = "No saved bookmark is available. Select a file first."
+            hasSavedBookmark = false
+            return
+        }
+
+        var lines = ["Saved bookmark test", "Bookmark bytes: \\(bookmark.count)"]
+        do {
+            var isStale = false
+            let restoredURL = try URL(
+                resolvingBookmarkData: bookmark,
+                options: [],
+                relativeTo: nil,
+                bookmarkDataIsStale: &isStale
+            )
+            lines.append("Bookmark resolution: success")
+            lines.append("Bookmark stale: \\(isStale)")
+            lines.append("Restored filename: \\(restoredURL.lastPathComponent)")
+
+            let started = restoredURL.startAccessingSecurityScopedResource()
+            lines.append("startAccessing restored URL: \\(started ? "true" : "false")")
+            if started {
+                do {
+                    let data = try Data(contentsOf: restoredURL)
+                    lines.append("Read restored URL: success (\\(data.count) bytes)")
+                } catch {
+                    lines.append("Read restored URL: failed (\\(error.localizedDescription))")
+                }
+                restoredURL.stopAccessingSecurityScopedResource()
+                lines.append("stopAccessing restored URL: called once")
+            } else {
+                lines.append("No read attempted because security-scope access did not start.")
+            }
+        } catch {
+            lines.append("Bookmark resolution: failed (\\(error.localizedDescription))")
+        }
+
+        lines.append("Interpretation: tests only the user-selected bookmark saved by this app; no other app data is accessed.")
+        report = lines.joined(separator: "\\n")
+    }
+
     private func runProbe(_ url: URL) {
         importedCount += 1
         var lines: [String] = []
         lines.append("Test #\(importedCount)")
         lines.append("Selected filename: \(url.lastPathComponent)")
         lines.append("No file contents or full paths are logged.")
+
+        // Create and persist a standard iOS URL bookmark while the picker grant is active.
+        do {
+            let bookmark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+            UserDefaults.standard.set(bookmark, forKey: "OwnedFilesScopeProbe.bookmark")
+            hasSavedBookmark = true
+            lines.append("Bookmark creation: success (\\(bookmark.count) bytes)")
+        } catch {
+            lines.append("Bookmark creation: failed (\\(error.localizedDescription))")
+        }
 
         let started = url.startAccessingSecurityScopedResource()
         if started {
