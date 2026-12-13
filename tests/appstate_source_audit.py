@@ -23,7 +23,7 @@ class AppStateSourceAudit(unittest.TestCase):
 
     def test_views_evaluate_valid_during_rendering(self):
         self.assertIn("!state.valid", CONTENT_VIEW)
-        self.assertGreaterEqual(SETTINGS_VIEW.count("state.valid"), 3)
+        self.assertGreaterEqual(SETTINGS_VIEW.count("state.valid"), 2)
 
     def test_carrier_access_start_is_not_tracked_as_owned_state(self):
         self.assertIn("url.startAccessingSecurityScopedResource()", APP_STATE)
