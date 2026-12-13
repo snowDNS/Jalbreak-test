@@ -1,0 +1,20 @@
+name: OwnedFilesScopeProbe
+options:
+  bundleIdPrefix: com.snowdns
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  OwnedFilesScopeProbe:
+    type: application
+    platform: iOS
+    sources:
+      - path: device-test/OwnedFilesScopeProbeApp.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.snowdns.OwnedFilesScopeProbe
+        PRODUCT_NAME: OwnedFilesScopeProbe
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_CFBundleDisplayName: Scope Probe
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        GENERATE_INFOPLIST_FILE: YES
