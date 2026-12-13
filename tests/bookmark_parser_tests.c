@@ -97,6 +97,71 @@ static int expect_failure(const char *name, const uint8_t *source, size_t source
     return failed;
 }
 
+static int run_deterministic_mutation_smoke(void) {
+    uint8_t fixture[4096];
+    uint8_t mutated[4096];
+    uint32_t state = 0x6d2b79f5u;
+    int failures = 0;
+
+    for (uint32_t iteration = 0; iteration < 2048u; iteration++) {
+        uint32_t table_count = 1u + (iteration % 8u);
+        size_t length = make_bookmark(fixture, sizeof(fixture), table_count, 1,
+                                      0x0101u, 4u);
+        if (!length) {
+            fprintf(stderr, "FAIL: mutation fixture construction failed\n");
+            return failures + 1;
+        }
+
+        memcpy(mutated, fixture, length);
+        uint32_t mutations = 1u + (iteration % 6u);
+        for (uint32_t i = 0; i < mutations; i++) {
+            state = state * 1664525u + 1013904223u;
+            size_t offset = (size_t)(state % (uint32_t)length);
+            mutated[offset] ^= (uint8_t)(state >> 24);
+        }
+
+        uint8_t *output = NULL;
+        size_t output_len = 0;
+        int result = bm_replace_fpid(mutated, length, "fp:/audit/mutation-smoke",
+                                     &output, &output_len);
+        if (result) {
+            if (!output || !output_len) {
+                fprintf(stderr, "FAIL: mutation iteration %u returned invalid success output\n",
+                        iteration);
+                failures++;
+            }
+            free(output);
+        } else if (output != NULL || output_len != 0) {
+            fprintf(stderr, "FAIL: mutation iteration %u left failure outputs populated\n",
+                    iteration);
+            free(output);
+            failures++;
+        }
+
+        state = state * 1664525u + 1013904223u;
+        size_t truncated_length = (size_t)(state % (uint32_t)(length + 1u));
+        output = NULL;
+        output_len = 0;
+        result = bm_replace_fpid(fixture, truncated_length, "fp:/audit/truncated-smoke",
+                                 &output, &output_len);
+        if (result) {
+            if (!output || !output_len) {
+                fprintf(stderr, "FAIL: truncated iteration %u returned invalid success output\n",
+                        iteration);
+                failures++;
+            }
+            free(output);
+        } else if (output != NULL || output_len != 0) {
+            fprintf(stderr, "FAIL: truncated iteration %u left failure outputs populated\n",
+                    iteration);
+            free(output);
+            failures++;
+        }
+    }
+
+    return failures;
+}
+
 /* CI regression suite for the real bookmark.m implementation. */
 int main(void) {
     uint8_t fixture[4096];
@@ -169,6 +234,8 @@ int main(void) {
         put32(fixture + nested_base, 0xffffffffu);
     }
     failures += expect_failure("nested record length exceeds input", fixture, n);
+
+    failures += run_deterministic_mutation_smoke();
 
     if (failures) {
         fprintf(stderr, "%d parser test(s) failed\n", failures);
