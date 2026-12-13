@@ -21,7 +21,7 @@ public final class XPCConnectionLifecycle {
     }
 
     public func beginConnection() {
-        guard state != .connecting else { return }
+        guard state == .disconnected || state == .interrupted else { return }
         generation &+= 1
         state = .connecting
     }
