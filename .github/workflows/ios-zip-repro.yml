@@ -49,7 +49,7 @@ jobs:
           test -d "$APP_PATH"
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$APP_PATH" "$RUNNER_TEMP/ipa/Payload/"
-          ditto -c -k --sequesterRsrc "$RUNNER_TEMP/ipa/Payload" "$RUNNER_TEMP/IOSZipRepro-unsigned.ipa"
+          ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/ipa/Payload" "$RUNNER_TEMP/IOSZipRepro-unsigned.ipa"
           test -s "$RUNNER_TEMP/IOSZipRepro-unsigned.ipa"
 
       - name: Upload unsigned IPA
