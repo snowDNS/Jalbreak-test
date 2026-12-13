@@ -83,7 +83,8 @@ struct ProbeView: View {
             return
         }
 
-        var lines = ["Saved bookmark test", "Bookmark bytes: \(bookmark.count)"]
+        let savedProvider = UserDefaults.standard.string(forKey: "OwnedFilesScopeProbe.provider") ?? "not recorded (older build)"
+        var lines = ["Saved bookmark test", "Provider label: \(savedProvider)", "Bookmark bytes: \(bookmark.count)"]
         do {
             var isStale = false
             let restoredURL = try URL(
@@ -116,7 +117,7 @@ struct ProbeView: View {
         }
 
         lines.append("Interpretation: tests only the user-selected bookmark saved by this app; no other app data is accessed.")
-        report = lines.joined(separator: "\\n")
+        report = lines.joined(separator: "\n")
     }
 
     private func runProbe(_ url: URL) {
@@ -124,7 +125,7 @@ struct ProbeView: View {
         var lines: [String] = []
         lines.append("Test #\(importedCount)")
         lines.append("Selected filename: \(url.lastPathComponent)")
-        lines.append("Provider label: \\(selectedProvider) (user-selected label; not OS-verified)")
+        lines.append("Provider label: \(selectedProvider) (user-selected label; not OS-verified)")
         lines.append("No file contents or full paths are logged.")
 
         let started = url.startAccessingSecurityScopedResource()
