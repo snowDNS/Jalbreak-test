@@ -150,3 +150,40 @@ The user subsequently opened and pasted a binary-plist text rendering for the Sy
 The pasted rendering is a lossy text view of a binary plist; do not infer unambiguously aligned values for the remaining keys (including schema/version or protection-class numeric value) from this text alone. The prior Folder Info screenshot for the directory reported POSIX mode `0755`, owner `root`, and group `wheel`.
 
 This adds a third user-reported example of opening a SystemGroup container's metadata plist. It remains evidence of metadata inspection, not access to geod's protected service data, root privileges, kernel access, or a jailbreak.
+
+## Additional read-only observations — 2026-12-13
+
+The user continued inspecting Erosion's File Browser on an iPhone13,2 running iOS 27.0. No files were modified, and service databases/logs were not opened or copied.
+
+### Bluetooth SystemGroup
+
+- Container metadata identified `systemgroup.com.apple.bluetooth`, creator `com.apple.bluetoothd`, UUID `CE436267-D548-4D5E-B90B-E04A5E5655D4`.
+- Top-level entries reported: `Caches`, `Database`, and `Preferences`.
+- Database listing included paired/other device database files and SQLite-style `-wal` / `-shm` sidecars. Some displayed sizes were 0 KB; other files were reported as approximately 29 KB and 108 KB.
+- For the reported 29 KB and 108 KB files, File Info showed POSIX mode `0644`, owner `mobile`, group `nobody`; Readable and Writable were checked, Executable was not.
+- No database contents were inspected. File names and sizes do not establish that Erosion can read their contents.
+
+### osanalytics SystemGroup
+
+- Metadata identified `systemgroup.com.apple.osanalytics`, creator `com.apple.analyticsd`, UUID `C118CD9E-29F5-4D8E-BF19-12B7804A37AC`.
+- Top-level entries reported: `DiagnosticReports` and `Library`.
+- `Library` contained `Cache`, `CoreAnalytics`, and `Preferences`.
+- `DiagnosticReports` File Info was reported as mode `000`, owner/group `nobody`/ `nobody`, while the UI showed Readable, Writable, and Executable checked.
+- `CoreAnalytics` was reported as mode `0770`, owner `_analyticsd`, group `_analyticsusers`, with all three UI indicators checked.
+- No diagnostic reports, analytics payloads, or preference contents were opened.
+
+### powerlog SystemGroup
+
+- Metadata identified `systemgroup.com.apple.powerlog`, creator `com.apple.PerfPowerServices`, UUID `393E1C0B-2987-421E-B4EE-654B30FAB1DE`.
+- Top-level entries reported: `Caches`, `Preferences`, `BatteryLife`, and `PerfPowerTelemetry`.
+- `PerfPowerTelemetry` was reported as mode `0000`, owner/group `nobody`/ `nobody`, while the UI showed Readable, Writable, and Executable checked.
+- `BatteryLife` contained `Archives`, `Quarantine`, `Debug`, `UpgradeLogs`, and files named `CurrentPowerlog.PLSQL`, `CurrentPowerlog.PLSQL-wal`, and `CurrentPowerlog.PLSQL-shm`. Reported sizes were 0 KB, 4.1 MB, and 66 KB respectively.
+- `BatteryLife` was reported as mode `0755`, owner/group `mobile`/ `mobile`, with Readable, Writable, and Executable checked.
+- No powerlog database, WAL/SHM sidecar, archive, or telemetry payload was opened or copied.
+
+### Interpretation and limitations
+
+These observations support that Erosion's File Browser can enumerate selected SystemGroup container paths and display some metadata, directory entries, and file sizes. They do **not** establish root execution, a general jailbreak, access to protected service payloads, or a successful POSIX-permission bypass. In particular, UI Readable/Writable/Executable indicators appeared alongside reported `000`/`0000` modes; treat that mismatch as an unresolved UI/metadata discrepancy, not proof of effective access. POSIX mode interpretation also depends on the process credentials and access-control mechanisms; no access test against protected contents was performed.
+
+All inspection remained non-destructive and metadata/listing-only. Further work should preserve this boundary and avoid reading personal Bluetooth pairing records, diagnostic reports, analytics payloads, or power telemetry databases.
+
