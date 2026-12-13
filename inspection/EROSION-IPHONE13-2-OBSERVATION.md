@@ -302,3 +302,35 @@ The separate `writeFileTemp` helper does use its `url` argument and performs a t
 - No write, overwrite, rename, delete, permission change, root escalation, kernel access, or persistence test was performed.
 - The two likely UI/implementation defects above should be reported to Erosion maintainers with file/function references. They should not be validated by running destructive operations on the user's primary iPhone.
 
+
+
+## Cross-feature audit: all visible worse_query call sites (2026-12-13)
+
+A repository-wide source search on the current Erosion default branch found direct `wq.grantAccess` call sites in:
+- `FileManager/Helpers/InfoHelpers.swift` — per-item container identifier lookup;
+- `FileManager/Browser/FileBrowserView.swift` — optional grant before loading a browsed directory;
+- `Tweaks/OperationsView.swift` — user-entered target path for the file-operations screen;
+- `Tweaks/ConfigView.swift` — configuration profile directory setup;
+- `Tweaks/KeypadView.swift` — Dialer/Phone app container access;
+- `Tweaks/GestaltView.swift` — MobileGestalt file's containing directory;
+- `Tweaks/PosterBoardView.swift` — target directories for wallpaper descriptor installation.
+
+This is a meaningful new finding: `worse_query` is a shared access primitive used by several Erosion features, not only the File Browser. It supports the app's selected customization workflows; it does not imply a general-purpose root shell or unrestricted access to every system path.
+
+### Handle-release coverage
+
+A source search for `wq.releaseHandle` found an explicit Swift call only in `InfoHelpers.swift`. The other listed call sites invoke `grantAccess` without a visible matching `releaseHandle` in the same feature source files.
+
+This raises a handle-lifecycle question, but it is not enough to conclude that the other flows leak handles: the native sandbox extension may be intended to remain active for the app's subsequent filesystem operations, and the lifetime/ownership contract needs confirmation from the exploit implementation and platform behavior. No repeated-grant stress test was performed. The earlier confirmed early-return issue in `getBIDFromXattr` remains a separate source-level concern.
+
+### Feature-specific behavior and safety notes
+
+- `ConfigView.swift` uses the grant to access configuration profile files and exposes supervision-related settings. Its own warning says not to use the tweak on an already MDM-configured device. Do not test or alter supervision/MDM settings on the user's device.
+- `KeypadView.swift` requests access to the Phone app container and delegates keypad changes to `KeypadManager`. This is an app-customization workflow, not evidence of access to arbitrary app data.
+- `GestaltView.swift` requests access to the MobileGestalt file's parent directory and then writes the generated data through `mgWrite`. The previously documented `writeFile` destination-argument issue is especially relevant to this call chain; do not invoke or test it against the real device.
+- `PosterBoardView.swift` requests access to selected PosterBoard target directories and copies imported descriptor files into those locations. The feature also contains reset paths that remove directory contents; do not use reset/delete actions as exploit tests.
+- `OperationsView.swift` accepts arbitrary path text and exposes overwrite/delete actions after a grant. Keep this screen out of any destructive testing.
+
+### Updated conclusion
+
+The new cross-feature map shows Erosion uses its sandbox-extension primitive to enable several narrowly scoped customization features (configuration, keypad, MobileGestalt, PosterBoard) as well as file browsing. This is stronger evidence of the exploit's intended practical role than path enumeration alone, but it still does not demonstrate root, kernel read/write, or unrestricted access. The next useful research step is to audit the native token ownership/lifetime contract and the individual feature managers statically, not to try protected paths or destructive operations on the iPhone.
