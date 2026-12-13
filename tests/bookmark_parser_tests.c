@@ -134,6 +134,42 @@ int main(void) {
     put32(fixture + 12u, 0xffffffffu);
     failures += expect_failure("header offset outside input", fixture, n);
 
+
+    n = make_bookmark(fixture, sizeof(fixture), 1, 1, 0x0101u, 4u);
+    put32(fixture + HEADER_OFFSET + FIRST_TOC_OFFSET + 12u, FIRST_TOC_OFFSET);
+    failures += expect_failure("cyclic table-of-contents chain", fixture, n);
+
+    n = make_bookmark(fixture, sizeof(fixture), 1, 1, 0x0101u, 4u);
+    put32(fixture + HEADER_OFFSET, 0xfffffff0u);
+    failures += expect_failure("table-of-contents offset outside input", fixture, n);
+
+    n = make_bookmark(fixture, sizeof(fixture), 2, 1, 0x0101u, 4u);
+    {
+        size_t table_base = HEADER_OFFSET + FIRST_TOC_OFFSET;
+        put32(fixture + table_base + 20u + 12u + 4u, 0xfffffff0u);
+    }
+    failures += expect_failure("record offset outside input", fixture, n);
+
+    n = make_bookmark(fixture, sizeof(fixture), 2, 1, 0x0601u, 4u);
+    {
+        size_t table_base = HEADER_OFFSET + FIRST_TOC_OFFSET;
+        size_t nested_offset = FIRST_TOC_OFFSET + 2u * TABLE_SIZE + 12u;
+        size_t nested_base = HEADER_OFFSET + nested_offset;
+        put32(fixture + table_base + 20u + 12u + 4u, (uint32_t)nested_offset);
+        put32(fixture + nested_base + 8u, (uint32_t)nested_offset);
+    }
+    failures += expect_failure("cyclic nested record reference", fixture, n);
+
+    n = make_bookmark(fixture, sizeof(fixture), 2, 1, 0x0101u, 4u);
+    {
+        size_t table_base = HEADER_OFFSET + FIRST_TOC_OFFSET;
+        size_t nested_offset = FIRST_TOC_OFFSET + 2u * TABLE_SIZE + 12u;
+        size_t nested_base = HEADER_OFFSET + nested_offset;
+        put32(fixture + table_base + 20u + 12u + 4u, (uint32_t)nested_offset);
+        put32(fixture + nested_base, 0xffffffffu);
+    }
+    failures += expect_failure("nested record length exceeds input", fixture, n);
+
     if (failures) {
         fprintf(stderr, "%d parser test(s) failed\n", failures);
         return 1;
