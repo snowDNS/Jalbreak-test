@@ -16,6 +16,8 @@ struct ProbeView: View {
     @State private var importedCount = 0
     @State private var showingPicker = false
     @State private var hasSavedBookmark = UserDefaults.standard.data(forKey: "OwnedFilesScopeProbe.bookmark") != nil
+    @State private var selectedProvider = UserDefaults.standard.string(forKey: "OwnedFilesScopeProbe.provider") ?? "On My iPhone"
+    private let providerOptions = ["On My iPhone", "iCloud Drive", "Other"]
 
     var body: some View {
         NavigationStack {
@@ -28,6 +30,15 @@ struct ProbeView: View {
                 Text("Successful starts: \(startTrue)")
                 Text("Matching stop calls: \(stopCalls)")
                 Text("Files tested: \(importedCount)")
+                Picker("File provider label", selection: $selectedProvider) {
+                    ForEach(providerOptions, id: \.self) { provider in
+                        Text(provider).tag(provider)
+                    }
+                }
+                .pickerStyle(.menu)
+                Text("Choose the matching location label before selecting the document.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Button("Choose file from Files") {
                     showingPicker = true
                 }
@@ -113,6 +124,7 @@ struct ProbeView: View {
         var lines: [String] = []
         lines.append("Test #\(importedCount)")
         lines.append("Selected filename: \(url.lastPathComponent)")
+        lines.append("Provider label: \\(selectedProvider) (user-selected label; not OS-verified)")
         lines.append("No file contents or full paths are logged.")
 
         let started = url.startAccessingSecurityScopedResource()
@@ -127,6 +139,7 @@ struct ProbeView: View {
         do {
             let bookmark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
             UserDefaults.standard.set(bookmark, forKey: "OwnedFilesScopeProbe.bookmark")
+            UserDefaults.standard.set(selectedProvider, forKey: "OwnedFilesScopeProbe.provider")
             hasSavedBookmark = true
             lines.append("Bookmark creation: success (\(bookmark.count) bytes)")
         } catch {
