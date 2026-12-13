@@ -247,3 +247,58 @@ Do not intentionally trigger these error paths on the user's phone. They could a
 
 No root escalation, kernel read/write, persistence, or access to private Bluetooth pairing records, diagnostics, analytics, or power telemetry was demonstrated. The next safe step is static review and responsible reporting, not trying additional protected containers or inducing exploit failures.
 
+
+
+## File Browser and file-operation source audit (2026-12-13)
+
+Reviewed the current public Erosion source files:
+- `Erosion/FileManager/Browser/FileBrowserView.swift`
+- `Erosion/FileManager/Browser/FileRow.swift`
+- `Erosion/FileManager/Browser/FolderRow.swift`
+- `Erosion/FileManager/Helpers/FileHelpers.swift`
+- `Erosion/Handlers/Global/WriteHelpers.swift`
+- `Erosion/Tweaks/OperationsView.swift`
+
+### File Browser capabilities visible in source
+
+The File Browser UI includes code paths for:
+- listing folders and files, sorting, and searching;
+- opening text/property-list previews and Quick Look previews;
+- creating files, property lists, folders, and symbolic links;
+- importing a file through the system file importer;
+- renaming, compressing, extracting, duplicating, sharing/exporting, and deleting items;
+- navigating to a path and requesting an access grant for a directory.
+
+These are implemented UI/code paths, not proof that each action succeeds against every path. The app's own container and the selected target's actual access permissions still matter. The user did not perform any of these write/delete operations during this audit.
+
+### Operations screen findings
+
+`OperationsView.swift` has a path field and a “Grant Access” action. After the grant action reports success, the screen offers export, import, overwrite, move, and delete controls.
+
+Two implementation details deserve attention:
+
+1. The “Move File” handler writes the imported byte data to `URL(fileURLWithPath: path)`; it does not remove or move the original imported file. Its current behavior is therefore a write/copy-to-target operation, despite the label.
+2. The “Delete File” button is disabled when `imprtData` is empty, even though deleting the target path does not use `imprtData`. This appears to be an unnecessary UI condition.
+
+The “Overwrite File” and “Move File” handlers both write imported bytes to the entered target path. No operation was invoked during this review.
+
+### WriteHelpers finding
+
+In `WriteHelpers.swift`, `writeFile(_ data: Data, to url: URL)` accepts a destination URL but calls `data.write(to: MGURL.fsGestaltURL)`. The supplied `url` parameter is unused. This appears to be a likely implementation bug: callers may reasonably expect the requested destination to be used, while this helper instead targets the fixed MobileGestalt URL.
+
+This is a static source observation only. Do not call this helper or test it against a real device path; doing so could overwrite device configuration data.
+
+The separate `writeFileTemp` helper does use its `url` argument and performs a temporary-file/replace-or-move flow. The separate `writeFileAtomically` helper opens the requested path with read/write flags and performs truncate/write/verification/rollback logic. These functions demonstrate that the project contains multiple write strategies; they do not prove that the current process has permission to use them on arbitrary targets.
+
+### File helper behavior
+
+`FileHelpers.swift` contains ordinary filesystem operations for reading text/plist data, making a temporary copy for sharing, renaming via move, compressing/extracting, duplicating via read-then-write, and copying bytes to the clipboard. All are subject to actual access checks and may fail. A function existing in the source is not equivalent to a successful sandbox escape or a privilege elevation.
+
+### Security and evidence interpretation
+
+- Erosion's File Browser is more than a path-listing UI: source code includes read, export, create, rename, copy, and delete paths.
+- The source shows intended use of the sandbox-extension grant mechanism, but it does not prove that every protected target is readable or writable on the user's iOS build.
+- The on-device observations in this report remain metadata/listing observations. No private service database, diagnostic payload, analytics record, or power telemetry content was read.
+- No write, overwrite, rename, delete, permission change, root escalation, kernel access, or persistence test was performed.
+- The two likely UI/implementation defects above should be reported to Erosion maintainers with file/function references. They should not be validated by running destructive operations on the user's primary iPhone.
+
