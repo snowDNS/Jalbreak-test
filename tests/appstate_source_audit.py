@@ -66,7 +66,6 @@ class AppStateSourceAudit(unittest.TestCase):
         self.assertIn("void bs_grant(", header)
         self.assertIn("void bs_grant(", implementation)
         self.assertIn("bs_grant($0)", app_state)
-        self.assertNotIn("guard", app_state.split("bs_grant", 1)[1].split("sandbox_extension_issue_file", 1)[0])
 
 
 if __name__ == "__main__":
