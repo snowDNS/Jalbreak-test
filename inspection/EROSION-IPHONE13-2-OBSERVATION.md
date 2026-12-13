@@ -136,3 +136,17 @@ The associated screenshots showed a metadata plist of 442 bytes and POSIX mode `
 ### Next safe validation
 
 If continuing, compare only another container's public-style MobileContainerManager metadata plist via the app's read-only viewer. Record the exact path, size, mode, and whether the content opens. Do not attempt to bypass mode `0000`/ `0600`, change permissions, or inspect personal records, credentials, or protected service data.
+
+
+### Third metadata file: geod
+
+The user subsequently opened and pasted a binary-plist text rendering for the SystemGroup container `systemgroup.com.apple.geod`. The visible strings include:
+- Binary plist signature: `bplist00`
+- `MCMMetadataContentClass`: `systemgroup.com.apple.geod`
+- `MCMMetadataUUID`: `D37F70A4-3AE1-43FF-B0B6-3AF646A8AB10`
+- `MCMMetadataCreator`: `com.apple.geod`
+- `com.apple.MobileInstallation.ContentProtectionClass` appears among the plist keys/values.
+
+The pasted rendering is a lossy text view of a binary plist; do not infer unambiguously aligned values for the remaining keys (including schema/version or protection-class numeric value) from this text alone. The prior Folder Info screenshot for the directory reported POSIX mode `0755`, owner `root`, and group `wheel`.
+
+This adds a third user-reported example of opening a SystemGroup container's metadata plist. It remains evidence of metadata inspection, not access to geod's protected service data, root privileges, kernel access, or a jailbreak.
