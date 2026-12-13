@@ -1,0 +1,30 @@
+name: AppState source audit
+
+on:
+  push:
+    branches:
+      - audit/appstate-token-lifecycle
+  pull_request:
+    paths:
+      - "inspection/APPSTATE-LIFECYCLE-AUDIT.md"
+      - "inspection/blobswap-source/**/AppState.swift"
+      - "inspection/blobswap-source/**/ContentView.swift"
+      - "inspection/blobswap-source/**/SettingsView.swift"
+      - "tests/appstate_source_audit.py"
+      - ".github/workflows/appstate-source-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run archived-source audit checks
+        run: python tests/appstate_source_audit.py
