@@ -54,12 +54,21 @@ jobs:
           set -euo pipefail
           mkdir -p build/artifacts build/unsigned-ipa/Payload
           APP_PATH="build/DerivedData/Build/Products/Debug-iphoneos/OwnedFilesScopeProbe.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/Info.plist"
           ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" \
             build/artifacts/OwnedFilesScopeProbe-unsigned.zip
           ditto "$APP_PATH" build/unsigned-ipa/Payload/OwnedFilesScopeProbe.app
-          (cd build/unsigned-ipa && ditto -c -k --sequesterRsrc Payload \
-            "$GITHUB_WORKSPACE/build/artifacts/OwnedFilesScopeProbe-unsigned.ipa")
-          unzip -l build/artifacts/OwnedFilesScopeProbe-unsigned.ipa
+          # An IPA is a ZIP whose top-level entry is Payload/, not the .app folder itself.
+          (cd build/unsigned-ipa && /usr/bin/zip -qry \
+            "$GITHUB_WORKSPACE/build/artifacts/OwnedFilesScopeProbe-unsigned.ipa" Payload)
+          unzip -Z1 build/artifacts/OwnedFilesScopeProbe-unsigned.ipa | tee build/ipa-contents.txt
+          grep -q '^Payload/OwnedFilesScopeProbe.app/Info.plist$' build/ipa-contents.txt
+          grep -q '^Payload/OwnedFilesScopeProbe.app/OwnedFilesScopeProbe$' build/ipa-contents.txt
+          if grep -q '^OwnedFilesScopeProbe.app/' build/ipa-contents.txt; then
+            echo "Invalid IPA: app is outside Payload/" >&2
+            exit 1
+          fi
 
       - name: Upload unsigned app
         uses: actions/upload-artifact@v4
