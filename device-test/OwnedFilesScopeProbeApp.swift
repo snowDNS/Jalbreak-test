@@ -72,7 +72,7 @@ struct ProbeView: View {
             return
         }
 
-        var lines = ["Saved bookmark test", "Bookmark bytes: \\(bookmark.count)"]
+        var lines = ["Saved bookmark test", "Bookmark bytes: \(bookmark.count)"]
         do {
             var isStale = false
             let restoredURL = try URL(
@@ -82,17 +82,18 @@ struct ProbeView: View {
                 bookmarkDataIsStale: &isStale
             )
             lines.append("Bookmark resolution: success")
-            lines.append("Bookmark stale: \\(isStale)")
-            lines.append("Restored filename: \\(restoredURL.lastPathComponent)")
+            lines.append("Bookmark stale: \(isStale)")
+            lines.append("Restored filename: \(restoredURL.lastPathComponent)")
 
             let started = restoredURL.startAccessingSecurityScopedResource()
-            lines.append("startAccessing restored URL: \\(started ? "true" : "false")")
+            let accessStatus = started ? "true" : "false"
+            lines.append("startAccessing restored URL: \(accessStatus)")
             if started {
                 do {
                     let data = try Data(contentsOf: restoredURL)
-                    lines.append("Read restored URL: success (\\(data.count) bytes)")
+                    lines.append("Read restored URL: success (\(data.count) bytes)")
                 } catch {
-                    lines.append("Read restored URL: failed (\\(error.localizedDescription))")
+                    lines.append("Read restored URL: failed (\(error.localizedDescription))")
                 }
                 restoredURL.stopAccessingSecurityScopedResource()
                 lines.append("stopAccessing restored URL: called once")
@@ -100,7 +101,7 @@ struct ProbeView: View {
                 lines.append("No read attempted because security-scope access did not start.")
             }
         } catch {
-            lines.append("Bookmark resolution: failed (\\(error.localizedDescription))")
+            lines.append("Bookmark resolution: failed (\(error.localizedDescription))")
         }
 
         lines.append("Interpretation: tests only the user-selected bookmark saved by this app; no other app data is accessed.")
@@ -127,9 +128,9 @@ struct ProbeView: View {
             let bookmark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
             UserDefaults.standard.set(bookmark, forKey: "OwnedFilesScopeProbe.bookmark")
             hasSavedBookmark = true
-            lines.append("Bookmark creation: success (\\(bookmark.count) bytes)")
+            lines.append("Bookmark creation: success (\(bookmark.count) bytes)")
         } catch {
-            lines.append("Bookmark creation: failed (\\(error.localizedDescription))")
+            lines.append("Bookmark creation: failed (\(error.localizedDescription))")
         }
 
         do {
