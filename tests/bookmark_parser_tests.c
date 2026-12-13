@@ -88,6 +88,7 @@ static int expect_failure(const char *name, const uint8_t *source, size_t source
     return failed;
 }
 
+/* CI regression suite for the real bookmark.m implementation. */
 int main(void) {
     uint8_t fixture[4096];
     int failures = 0;
