@@ -31,6 +31,30 @@ The user supplied the following output (UUIDs and paths preserved as reported):
 (fs) pathleaking /var/mobile/Containers/Data/InternalDaemon, max 7500000
 ```
 
+## Follow-up runtime log: higher-range scans
+
+The user subsequently reported:
+
+```text
+[*] Erosion v1.0 (Release)
+[*] Running on iOS 27.0, iPhone13,2
+(wq) Using app group: group.com.jbdotparty.Erosion.WQ.UZU7QGJNVY
+(fs) pathleaking /var/mobile/Containers/Data/InternalDaemon, max 7500000
+(fs) pathleaking /var/mobile/Containers/Data/InternalDaemon, max 7500000
+(fs) pathleaking /var/containers/Shared/SystemGroup, max 7500000
+(fs) pathleaking /var/containers/Shared/SystemGroup, max 7500000
+(fs) got 17 paths via pathleak
+(fs) got 17 paths via pathleak
+(fs) got 35 paths via pathleak
+(fs) got 35 paths via pathleak
+```
+
+Interpretation limited to the supplied output:
+- The InternalDaemon scan was started twice; no returned-path count for that namespace is shown.
+- The Shared/SystemGroup scan returned counts of 17 and 35 paths in repeated output.
+- The repeated lines may reflect repeated/parallel reporting; do not sum them as unique paths without inspecting the app's output semantics.
+- This is path enumeration evidence only, not proof that those paths can be opened, read, or modified.
+
 ## What this establishes
 
 - Erosion launched and reported the expected iOS version and device identifier.
