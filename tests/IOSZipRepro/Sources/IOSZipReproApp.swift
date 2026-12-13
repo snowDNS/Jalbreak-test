@@ -1,5 +1,6 @@
 import SwiftUI
 import Foundation
+import UIKit
 import ZIPFoundation
 
 @main
@@ -92,9 +93,7 @@ enum Reproduction {
         let payloadData = Data(repeating: 0x41, count: 65_536)
         try payloadData.write(to: payload)
 
-        guard let archive = Archive(url: archiveURL, accessMode: .create) else {
-            throw ReproError.archiveCreationFailed
-        }
+        let archive = try Archive(url: archiveURL, accessMode: .create)
         try archive.addEntry(with: "payload.bin", fileURL: payload)
 
         var zipData = try Data(contentsOf: archiveURL)
@@ -155,7 +154,6 @@ enum Reproduction {
 }
 
 enum ReproError: Error {
-    case archiveCreationFailed
     case centralDirectoryNotFound
     case centralDirectoryTruncated
 }
