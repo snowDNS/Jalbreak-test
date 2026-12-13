@@ -13,6 +13,26 @@ final class ArchiveBudgetTests: XCTestCase {
         XCTAssertNoThrow(try ArchiveBudget.inspect(archiveAt: archive))
     }
 
+    func testRejectsSyntheticArchiveAboveCompressedByteLimit() throws {
+        let archive = try makeArchive(files: [
+            "payload.bin": Data(repeating: 0x41, count: 512)
+        ])
+
+        XCTAssertThrowsError(
+            try ArchiveBudget.inspect(
+                archiveAt: archive,
+                limits: ArchiveBudgetLimits(
+                    maximumArchiveBytes: 1,
+                    maximumEntries: 10,
+                    maximumExpandedBytes: 1024,
+                    maximumEntryBytes: 1024
+                )
+            )
+        ) { error in
+            XCTAssertEqual(error as? ArchiveBudgetError, .archiveTooLarge)
+        }
+    }
+
     func testRejectsSyntheticArchiveWithTooManyEntries() throws {
         let archive = try makeArchive(files: [
             "one.txt": Data("1".utf8),
