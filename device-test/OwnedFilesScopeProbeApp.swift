@@ -114,6 +114,14 @@ struct ProbeView: View {
         lines.append("Selected filename: \(url.lastPathComponent)")
         lines.append("No file contents or full paths are logged.")
 
+        let started = url.startAccessingSecurityScopedResource()
+        if started {
+            startTrue += 1
+            lines.append("startAccessing: true")
+        } else {
+            lines.append("startAccessing: false (no matching stop will be issued)")
+        }
+
         // Create and persist a standard iOS URL bookmark while the picker grant is active.
         do {
             let bookmark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
@@ -122,14 +130,6 @@ struct ProbeView: View {
             lines.append("Bookmark creation: success (\\(bookmark.count) bytes)")
         } catch {
             lines.append("Bookmark creation: failed (\\(error.localizedDescription))")
-        }
-
-        let started = url.startAccessingSecurityScopedResource()
-        if started {
-            startTrue += 1
-            lines.append("startAccessing: true")
-        } else {
-            lines.append("startAccessing: false (no matching stop will be issued)")
         }
 
         do {
