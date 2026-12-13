@@ -73,9 +73,9 @@ struct ProbeView: View {
 
         do {
             let data = try Data(contentsOf: url)
-            lines.append("Direct read while scope active: success (\\(data.count) bytes)")
+            lines.append("Direct read while scope active: success (\(data.count) bytes)")
         } catch {
-            lines.append("Direct read while scope active: failed (\\(error.localizedDescription))")
+            lines.append("Direct read while scope active: failed (\(error.localizedDescription))")
         }
 
         // Public API path for coordinated reads from document providers.
@@ -85,15 +85,15 @@ struct ProbeView: View {
         coordinator.coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
             do {
                 let coordinatedData = try Data(contentsOf: coordinatedURL)
-                coordinatedRead = "success (\\(coordinatedData.count) bytes)"
+                coordinatedRead = "success (\(coordinatedData.count) bytes)"
             } catch {
-                coordinatedRead = "failed (\\(error.localizedDescription))"
+                coordinatedRead = "failed (\(error.localizedDescription))"
             }
         }
         if let coordinatedRead {
-            lines.append("NSFileCoordinator read: \\(coordinatedRead)")
+            lines.append("NSFileCoordinator read: \(coordinatedRead)")
         } else if let coordinationError {
-            lines.append("NSFileCoordinator read: coordination failed (\\(coordinationError.localizedDescription))")
+            lines.append("NSFileCoordinator read: coordination failed (\(coordinationError.localizedDescription))")
         } else {
             lines.append("NSFileCoordinator read: accessor was not called")
         }
