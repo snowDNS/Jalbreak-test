@@ -1,20 +1,26 @@
 # Poster Archive Harness
 
-This package validates archive metadata against explicit resource and path budgets using ZIPFoundation 0.9.21, the version pinned by the archived project.
+This package tests archive metadata and bounded extraction behavior using ZIPFoundation 0.9.21, the version pinned by the archived project.
 
 ## Coverage
 
-- Inspects real, synthetic ZIP files created inside a temporary test directory.
-- Rejects archives above the configured entry-count limit.
+- Inspects synthetic ZIP files created inside a temporary test directory.
+- Rejects archives above the configured compressed-size and entry-count limits.
 - Rejects individual entries and aggregate expanded content above configured byte limits.
 - Rejects absolute paths, parent traversal components, duplicate paths, and symbolic links.
-- Confirms that a small, ordinary synthetic archive is accepted.
+- Reproduces a central-directory size mismatch: a 65,536-byte payload declared as 1 byte passes metadata-only inspection with a 64-byte budget, while ZIPFoundation 0.9.21 `FileManager.unzipItem` writes all 65,536 bytes.
+- Verifies that the bounded streaming extractor rejects the same payload as soon as actual output exceeds the configured limit and removes its temporary destination.
+- Confirms ordinary synthetic archives still extract successfully.
 
-The default example policy is deliberately conservative and is a test policy, not a claim about the archived app's actual production limits. The harness does not modify the archived app or access PosterBoard/system containers.
+## Latest verified run
+
+GitHub Actions macOS ARM64 run [49089135471](https://github.com/snowDNS/Jalbreak-test/actions/runs/49089135471): **11 tests passed, 0 failures**.
 
 ## Important boundary
 
-These tests exercise a standalone validation component against synthetic archives owned by the test process. They do not attempt sandbox escape, privilege escalation, cross-app access, code execution, or modification of system data. Passing the tests does not establish that the archived BlobSwap import path is exploitable or that the proposed guard has been integrated into that app.
+The regression fixture and all extraction outputs are synthetic and confined to temporary directories owned by the test process. The harness does not modify the archived app or access PosterBoard/system containers. The bounded extractor is a candidate hardening component, not yet integrated into the archived app.
+
+The result demonstrates a reproducible mismatch between declared ZIP size metadata and actual decompressed output in the extraction API used by the archived import path. It does not demonstrate a real-device crash, device-wide denial of service, remote unauthenticated exploitability, sandbox escape, privilege escalation, code execution, or cross-app access.
 
 ## Run
 
