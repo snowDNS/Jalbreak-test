@@ -73,9 +73,29 @@ struct ProbeView: View {
 
         do {
             let data = try Data(contentsOf: url)
-            lines.append("Read while scope active: success (\(data.count) bytes)")
+            lines.append("Direct read while scope active: success (\\(data.count) bytes)")
         } catch {
-            lines.append("Read while scope active: failed (\(error.localizedDescription))")
+            lines.append("Direct read while scope active: failed (\\(error.localizedDescription))")
+        }
+
+        // Public API path for coordinated reads from document providers.
+        var coordinationError: NSError?
+        var coordinatedRead: String? = nil
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        coordinator.coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
+            do {
+                let coordinatedData = try Data(contentsOf: coordinatedURL)
+                coordinatedRead = "success (\\(coordinatedData.count) bytes)"
+            } catch {
+                coordinatedRead = "failed (\\(error.localizedDescription))"
+            }
+        }
+        if let coordinatedRead {
+            lines.append("NSFileCoordinator read: \\(coordinatedRead)")
+        } else if let coordinationError {
+            lines.append("NSFileCoordinator read: coordination failed (\\(coordinationError.localizedDescription))")
+        } else {
+            lines.append("NSFileCoordinator read: accessor was not called")
         }
 
         if started {
