@@ -88,6 +88,7 @@ final class XPCConnectionLifecycleTests: XCTestCase {
 
         lifecycle.beginConnection()
         XCTAssertEqual(lifecycle.generation, 1)
+        lifecycle.didConnect()
         lifecycle.wasInterrupted()
         lifecycle.beginConnection()
         XCTAssertEqual(lifecycle.generation, 2)
