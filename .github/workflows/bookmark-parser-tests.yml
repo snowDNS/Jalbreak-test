@@ -3,9 +3,9 @@ name: Bookmark parser regression tests
 on:
   push:
     branches:
-      - audit/bookmark-parser-hardening
+      - audit/bookmark-parser-pr
     paths:
-      - 'inspection/**/blobswap/exploit/bookmark.m'
+      - 'blobswap/exploit/bookmark.m'
       - tests/bookmark_parser_tests.c
       - .github/workflows/bookmark-parser-tests.yml
 
