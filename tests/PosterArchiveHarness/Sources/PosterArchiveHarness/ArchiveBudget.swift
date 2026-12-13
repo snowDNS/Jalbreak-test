@@ -57,25 +57,7 @@ public enum ArchiveBudget {
         var seen = Set<String>()
 
         for entry in entries {
-            try validatePath(entry.path)
-
-            guard seen.insert(entry.path).inserted else {
-                throw ArchiveBudgetError.duplicatePath(entry.path)
-            }
-
-            guard entry.kind != .symbolicLink else {
-                throw ArchiveBudgetError.unsupportedEntryType(entry.path)
-            }
-
-            guard entry.expandedBytes <= limits.maximumEntryBytes else {
-                throw ArchiveBudgetError.entryTooLarge(entry.path)
-            }
-
-            let (nextTotal, overflow) = total.addingReportingOverflow(entry.expandedBytes)
-            guard !overflow, nextTotal <= limits.maximumExpandedBytes else {
-                throw ArchiveBudgetError.expandedSizeExceeded
-            }
-            total = nextTotal
+            try validate(entry, total: &total, seen: &seen, limits: limits)
         }
     }
 
@@ -84,9 +66,18 @@ public enum ArchiveBudget {
         limits: ArchiveBudgetLimits = ArchiveBudgetLimits()
     ) throws {
         let archive = try Archive(url: url, accessMode: .read)
-        var entries: [ArchiveEntryMetadata] = []
+        var entryCount = 0
+        var total: UInt64 = 0
+        var seen = Set<String>()
 
+        // Enforce the count while iterating. Do not first materialize metadata
+        // for every archive entry, which would add an unbounded allocation.
         for entry in archive {
+            guard entryCount < limits.maximumEntries else {
+                throw ArchiveBudgetError.tooManyEntries
+            }
+            entryCount += 1
+
             let kind: ArchiveEntryKind
             switch entry.type {
             case .file:
@@ -97,16 +88,44 @@ public enum ArchiveBudget {
                 kind = .symbolicLink
             }
 
-            entries.append(
+            try validate(
                 ArchiveEntryMetadata(
                     path: entry.path,
                     expandedBytes: entry.uncompressedSize,
                     kind: kind
-                )
+                ),
+                total: &total,
+                seen: &seen,
+                limits: limits
             )
         }
+    }
 
-        try validate(entries, limits: limits)
+    private static func validate(
+        _ entry: ArchiveEntryMetadata,
+        total: inout UInt64,
+        seen: inout Set<String>,
+        limits: ArchiveBudgetLimits
+    ) throws {
+        try validatePath(entry.path)
+
+        guard seen.insert(entry.path).inserted else {
+            throw ArchiveBudgetError.duplicatePath(entry.path)
+        }
+
+        guard entry.kind != .symbolicLink else {
+            throw ArchiveBudgetError.unsupportedEntryType(entry.path)
+        }
+
+        guard entry.expandedBytes <= limits.maximumEntryBytes else {
+            throw ArchiveBudgetError.entryTooLarge(entry.path)
+        }
+
+        let (nextTotal, overflow) = total.addingReportingOverflow(entry.expandedBytes)
+        guard !overflow, nextTotal <= limits.maximumExpandedBytes else {
+            throw ArchiveBudgetError.expandedSizeExceeded
+        }
+        total = nextTotal
     }
 
     private static func validatePath(_ path: String) throws {
