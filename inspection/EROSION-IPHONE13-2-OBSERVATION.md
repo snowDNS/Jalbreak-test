@@ -187,3 +187,41 @@ These observations support that Erosion's File Browser can enumerate selected Sy
 
 All inspection remained non-destructive and metadata/listing-only. Further work should preserve this boundary and avoid reading personal Bluetooth pairing records, diagnostic reports, analytics payloads, or power telemetry databases.
 
+## Source-code review — Erosion File Info and worse_query (2026-12-13)
+
+Reviewed the public source files:
+- `Erosion/Exploits/WorseQuerySwift.swift`
+- `Erosion/FileManager/Helpers/FileItemHelpers.swift`
+- `Erosion/FileManager/Helpers/InfoHelpers.swift`
+- `Erosion/FileManager/Viewers/InfoViewer.swift`
+- `worse_query/worse_query.m`
+- `worse_query/pathleak.m`
+
+### Why POSIX mode and the three checkmarks can disagree
+
+`FileItemHelpers.swift` populates the File Info fields independently:
+- POSIX mode, owner, and group come from `FileManager.attributesOfItem(atPath:)`.
+- Readable, Writable, and Executable come from separate calls to `isReadableFile(atPath:)`, `isWritableFile(atPath:)`, and `isExecutableFile(atPath:)`.
+
+Therefore the three UI checkmarks are not derived from the POSIX mode string. A displayed `0000` plus checked indicators is a discrepancy between independent metadata/accessibility queries; it is not, by itself, proof that file contents were successfully read or that POSIX DAC was bypassed.
+
+### How Erosion invokes worse_query
+
+`InfoHelpers.swift` implements `getBIDFromXattr` by calling `wq.grantAccess(path: url.path)`, then attempting to read the `com.apple.containermanager.identifier` extended attribute when a positive handle is returned. This helper is called while constructing each `FileItem`.
+
+`WorseQuerySwift.swift` calls the native `worse_query` function and then independently checks `FileManager.isReadableFile` and `isWritableFile`. It reports failure if either check is false. This is an app-level check, not a root check.
+
+The reviewed native implementation creates a Container Manager query for the app's own App Group, points the App Group's `Library/Caches` location at the requested target using a temporary symbolic link, asks Container Manager for a sandbox token, consumes that token, then cleans up the temporary link. The returned handle is a sandbox extension handle. It is not a UID change, root credential, kernel patch, or general jailbreak.
+
+### Potential handle-lifecycle issue to audit
+
+In `getBIDFromXattr`, the positive handle is released after a successful extended-attribute read. If `getxattr` returns an error, the function returns `nil` before reaching `wq.releaseHandle(handle)`. This appears to leave a consumed sandbox-extension handle unreleased on that error path. This is a source-level observation requiring validation by the maintainers; no stress test or repeated handle accumulation was attempted on the user's device.
+
+### pathleak distinction
+
+The public `pathleak.m` implementation describes inode enumeration using `fsgetpath` and filters returned paths to direct children of the requested prefix. This is path discovery/enumeration; it is distinct from the separate `worse_query` sandbox-extension operation.
+
+### Conclusion
+
+The user's observations are consistent with Erosion using a sandbox extension to access selected container paths, while File Info displays POSIX attributes and independent FileManager access checks. The observations do not establish root, kernel read/write, or unrestricted access to protected service data. Continue with source-level, read-only analysis and do not test against private service databases or diagnostic payloads.
+
