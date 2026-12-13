@@ -40,11 +40,27 @@ final class XPCConnectionLifecycleTests: XCTestCase {
         XCTAssertEqual(lifecycle.state, .invalidated)
         XCTAssertFalse(lifecycle.mayReuseProxy)
 
+        let generationBeforeRejectedAttempt = lifecycle.generation
+        lifecycle.beginConnection()
+        XCTAssertEqual(lifecycle.state, .invalidated)
+        XCTAssertEqual(lifecycle.generation, generationBeforeRejectedAttempt)
+
         lifecycle.resetAfterInvalidation()
         XCTAssertEqual(lifecycle.state, .disconnected)
         lifecycle.beginConnection()
         lifecycle.didConnect()
         XCTAssertTrue(lifecycle.mayReuseProxy)
+    }
+
+    func testInvalidationDuringConnectionCannotBePromotedByStaleCallback() {
+        let lifecycle = XPCConnectionLifecycle()
+        lifecycle.beginConnection()
+        lifecycle.wasInvalidated()
+
+        XCTAssertEqual(lifecycle.state, .invalidated)
+        lifecycle.didConnect()
+        XCTAssertEqual(lifecycle.state, .invalidated)
+        XCTAssertFalse(lifecycle.mayReuseProxy)
     }
 
     func testProxyErrorInvalidatesCachedConnection() {
@@ -72,9 +88,12 @@ final class XPCConnectionLifecycleTests: XCTestCase {
 
         lifecycle.beginConnection()
         XCTAssertEqual(lifecycle.generation, 1)
+        lifecycle.wasInterrupted()
+        lifecycle.beginConnection()
+        XCTAssertEqual(lifecycle.generation, 2)
         lifecycle.wasInvalidated()
         lifecycle.resetAfterInvalidation()
         lifecycle.beginConnection()
-        XCTAssertEqual(lifecycle.generation, 2)
+        XCTAssertEqual(lifecycle.generation, 3)
     }
 }
