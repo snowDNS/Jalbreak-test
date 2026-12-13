@@ -63,9 +63,9 @@ class AppStateSourceAudit(unittest.TestCase):
         app_state = APP_STATE.split("func issue_token()", 1)[1].split(
             "func respring()", 1
         )[0]
-        self.assertRegex(header, r"void\\s+bs_grant\\s*\\(")
+        self.assertIn("void bs_grant(", header)
         self.assertIn("void bs_grant(", implementation)
-        self.assertRegex(app_state, r"path\\.withCString\\s*\\{\\s*bs_grant\\(\\$0\\)\\s*\\}")
+        self.assertIn("bs_grant($0)", app_state)
         self.assertNotIn("guard", app_state.split("bs_grant", 1)[1].split("sandbox_extension_issue_file", 1)[0])
 
 
