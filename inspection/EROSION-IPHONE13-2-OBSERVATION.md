@@ -626,3 +626,29 @@ No archive was imported and no files were created or deleted on the user's iPhon
 Sources:
 - https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Handlers/Tweaks/KeypadManager.swift
 - https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Handlers/Tweaks/PBHandler.swift
+
+
+## User-observed Dialer theme import attempt — 2026-12-14
+
+The user selected the previously prepared benign ZIP test archive through Erosion 1.0 (Release) > Tweaks > Dialer Themer > Import on the reported iPhone13,2 / iOS 27.0 device. Erosion displayed its generic “Failed to import file!” alert. The subsequent Home log included:
+
+```text
+(kp) failed to import theme: The operation couldn’t be completed. (Swift.String error 1.)
+(kp) failed to import theme: The operation couldn’t be completed. (Swift.String error 1.)
+```
+
+The same log also showed repeated `wq` failures for `/` with result `-6`, and a failed access message for `/var/containers/Data/System` with result `851`. These messages do not establish root or successful access to those paths.
+
+### Source correlation
+
+In `KeypadManager.importTheme(fromURL:)`, Erosion creates a unique directory under `URL.temporaryDirectory`, calls `Compression.shared.extract(path:to:)`, enumerates the extracted directory, and then validates the expected Dialer theme folder/files. The function can throw Swift String errors when no files are found, no expected TelephonyUI folder is present, or no supported key images are matched. The outer `KeypadView.handleImport` also logs an error after the helper returns false. Therefore two identical `(kp)` lines can represent one failed import reported at two layers, not necessarily two separate import attempts.
+
+### Interpretation and limits
+
+- The archive was selected through the Dialer theme importer, but Erosion rejected it as an invalid/incompatible theme.
+- The generic `Swift.String error 1` text does not identify which validation condition failed. The log alone does not establish whether extraction completed successfully or whether a traversal marker was written.
+- This was not a valid runtime path-traversal test result. No marker location was inspected, no file outside the temporary extraction directory was confirmed, and no protected path was targeted.
+- Do not repeat this archive through Dialer Themer. A meaningful runtime test requires a purpose-built disposable harness or an importer that exposes a safe, known extraction directory and a verifiable marker location.
+- The user reported no theme application or intentional modification of system files. No device damage is indicated by the supplied log.
+
+This observation is user-supplied and has not been independently reproduced. It does not confirm Zip Slip, sandbox escape, privilege escalation, root, or jailbreak.
