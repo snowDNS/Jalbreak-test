@@ -465,3 +465,49 @@ Files reviewed:
 - https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Tweaks/KeypadView.swift
 - https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Tweaks/GestaltView.swift
 - https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Tweaks/PosterBoardView.swift
+
+
+## Archive extraction path-confinement review (2026-12-14)
+
+Reviewed `Erosion/Libraries/CompressionWrapper/Compression.swift` and the call sites in File Browser, Keypad theme import, and PosterBoard theme import. Static source review only; no crafted archive was created or extracted.
+
+### Source-level observation
+
+The `Compression.extract(path:to:options:)` implementation:
+- creates a libarchive disk writer;
+- uses the caller's `options.rawValue` directly in `archive_write_disk_set_options`;
+- defaults to `restoreTime`, `restorePermissions`, `restoreACLs`, and `restoreFFLags`;
+- does not include the wrapper's available `secureNoDotDot` option (`ARCHIVE_EXTRACT_SECURE_NODOTDOT`) in its default options;
+- does not include the wrapper's available `rejectAbsolutePaths` option (`ARCHIVE_EXTRACT_SECURE_NOABSOLUTEPATHS`);
+- takes each archive entry pathname and combines it with the requested destination before passing it to the disk writer.
+
+The wrapper exposes both security flags, but the default extraction configuration does not enable them.
+
+### Potential finding: archive extraction is not explicitly confined to its destination
+
+Without the secure path flags, archive entry names containing parent-directory components or absolute path forms may not be constrained to the intended extraction root by this wrapper. This is a credible archive path-traversal / Zip Slip risk and warrants maintainer review. The actual behavior also depends on the linked libarchive version and its path handling, so this source review alone does not establish a successful escape or overwrite.
+
+### Affected call paths
+
+- File Browser: `unzipFile(_ url:)` extracts an archive into the archive's parent directory.
+- Keypad theme import: `KeypadManager.importTheme(fromURL:)` extracts user-selected theme archives into temporary storage.
+- PosterBoard theme import: `PBHandler.makeObjectFromTendies(at:)` extracts user-selected `.tendies` archives into a temporary directory.
+
+The import paths are user-selected local files. The impact depends on the write permissions available to Erosion in each call context. This is not evidence of escaping the iOS app sandbox, gaining root, or reading another app's protected data.
+
+### Recommended maintainer fix
+
+- Enable `ARCHIVE_EXTRACT_SECURE_NODOTDOT` and `ARCHIVE_EXTRACT_SECURE_NOABSOLUTEPATHS` by default for untrusted archives.
+- Canonicalize and verify every resolved output path remains inside the intended extraction root before writing.
+- Consider avoiding restoration of ACLs and file flags for untrusted imports unless required.
+- Add regression tests using harmless archive entries that normalize outside the destination, and assert extraction rejects them. Do not use device-protected targets for tests.
+
+### Confidence and limitations
+
+High confidence that the wrapper's defaults omit the two explicit libarchive path-confinement flags. The exploitability and exact write impact remain unverified; no crafted archive, extraction test, or device-side write was performed.
+
+Source:
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Libraries/CompressionWrapper/Compression.swift
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/FileManager/Helpers/FileHelpers.swift
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Handlers/Tweaks/KeypadManager.swift
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Handlers/Tweaks/PBHandler.swift
