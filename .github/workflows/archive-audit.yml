@@ -1,0 +1,33 @@
+name: Erosion archive extraction source audit
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 1"
+  push:
+    paths:
+      - "tests/test_erosion_archive_defaults.py"
+      - ".github/workflows/archive-audit.yml"
+
+jobs:
+  source-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out audit repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch current upstream Erosion source
+        run: git clone --depth 1 https://github.com/jailbreakdotparty/Erosion.git "$RUNNER_TEMP/Erosion"
+
+      - name: Record upstream revision
+        run: git -C "$RUNNER_TEMP/Erosion" rev-parse HEAD
+
+      - name: Check extraction security defaults
+        env:
+          EROSION_SOURCE_DIR: ${{ runner.temp }}/Erosion
+        run: python -m unittest discover -s tests -v
