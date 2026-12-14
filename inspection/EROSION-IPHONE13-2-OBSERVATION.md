@@ -521,3 +521,23 @@ The repository's own `Erosion/Libraries/libarchive/archive.h` documents the defa
 - `ARCHIVE_EXTRACT_SECURE_SYMLINKS`: default is to **not guard** against extraction redirected through symlinks.
 
 The wrapper's default option set omits all three flags. This strengthens the source-level concern: the extraction wrapper does not opt into libarchive's explicit protections against parent-directory traversal, absolute paths, or symlink-redirection. It still does not prove a successful write outside the destination on the actual iOS build; that requires a controlled regression test in an isolated disposable environment and confirmation of the exact linked libarchive behavior.
+
+
+## Automated archive-extraction source regression checks (2026-12-14)
+
+Added a GitHub Actions workflow and Python unittest suite in the audit repository:
+
+- `tests/test_erosion_archive_defaults.py`
+- `.github/workflows/archive-audit.yml`
+
+The workflow checks out the audit repository, fetches the current upstream Erosion source, and inspects the `Compression.extract()` default option set. It asserts that the defaults include all three path-confinement flags:
+
+- `.secureNoDotDot`
+- `.rejectAbsolutePaths`
+- `.secureSymlinks`
+
+It also verifies that the wrapper passes the selected option bitmask to `archive_write_disk_set_options` and that the vendored header declares a libarchive version.
+
+**Important interpretation:** these are static source-regression checks, not a runtime archive extraction test. They do not create or extract a traversal archive, do not demonstrate an actual write outside the destination, and do not test Erosion's compiled iOS binary. Based on the source currently reviewed, the three default-flag assertions are expected to fail until the upstream defaults are hardened. A passing run after a source change would show only that the expected flags are present in the default configuration; runtime behavior still requires a separate disposable test harness using the exact vendored libarchive build.
+
+The workflow was committed to the audit branch. A workflow run has not yet been observed, so no CI pass/fail result is claimed.
