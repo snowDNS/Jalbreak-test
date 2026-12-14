@@ -396,3 +396,38 @@ The three concrete resource/integrity issues currently supported by source revie
 3. Missing sandbox-extension handle release in `getBIDFromXattr` when `getxattr` fails after a positive handle is obtained.
 
 These are cleanup/resource-management defects. They are not three demonstrated privilege-escalation vulnerabilities or three new exploits. No fault injection, resource-exhaustion test, or protected-file access test was performed.
+
+
+## File Browser access-lifetime finding: missing xattr leaves sandbox handle unreleased (2026-12-14)
+
+A follow-up static trace connected the previously identified getBIDFromXattr early-return issue to actual File Browser content reads.
+
+### Source path
+
+1. FileItemHelpers.swift calls getBIDFromXattr(item.fileURL) while constructing each FileItem.
+2. InfoHelpers.swift / getBIDFromXattr calls wq.grantAccess(path: url.path). When the returned handle is positive, it calls getxattr for com.apple.containermanager.identifier.
+3. If getxattr returns a negative result, the helper returns nil immediately. In particular, its own comment identifies errno 93 as “attribute not found”. The wq.releaseHandle(handle) call is located after this early-return branch, so it is skipped when the attribute is absent.
+4. FileRow.swift runs conformsToTextViewer(file.fileURL) and conformsToPlistViewer(file.fileURL) from onAppear. Those helpers attempt to read the file contents using String(contentsOf:encoding:) and Data(contentsOf:).
+
+### Finding and impact
+
+This is stronger evidence for the practical consequence of the handle-lifecycle defect: when a file lacks the queried extended attribute (the code explicitly handles “attribute not found”), Erosion can leave the sandbox-extension handle unreleased, while the File Browser proceeds to perform content-read checks on that same file path.
+
+The likely issue is **overlong sandbox-extension lifetime / capability retention**. The access is still obtained through Erosion's intended worse_query mechanism and for a path the app is actively enumerating; this does not demonstrate a new sandbox escape, privilege escalation, root, or access beyond the granted target. It may, however, leave access active longer than intended and accumulate handles across many enumerated files.
+
+### Confidence and limitations
+
+- High confidence in the control-flow defect: the early return precedes the only visible release call.
+- The code explicitly treats errno 93 (“attribute not found”) as a normal non-fatal condition, making this path plausible for files without the container identifier xattr.
+- The File Browser's content-read checks are visible in source, but this audit did not measure the actual sandbox extension lifetime or prove that a later read succeeds solely because of the leaked handle.
+- No repeated-grant stress test, protected-file read, or device-side fault injection was performed.
+
+### Recommended maintainer fix
+
+Use a guaranteed cleanup mechanism (defer or a single cleanup path) immediately after obtaining a positive handle, so every exit releases it. If later file operations intentionally need the extension, transfer ownership explicitly to a scoped object and release it after those operations finish. Do not retain handles implicitly as a side effect of metadata lookup.
+
+Source references:
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/FileManager/Helpers/InfoHelpers.swift
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/FileManager/Helpers/FileItemHelpers.swift
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/FileManager/Browser/FileRow.swift
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/FileManager/Helpers/FileHelpers.swift
