@@ -541,3 +541,39 @@ It also verifies that the wrapper passes the selected option bitmask to `archive
 **Important interpretation:** these are static source-regression checks, not a runtime archive extraction test. They do not create or extract a traversal archive, do not demonstrate an actual write outside the destination, and do not test Erosion's compiled iOS binary. Based on the source currently reviewed, the three default-flag assertions are expected to fail until the upstream defaults are hardened. A passing run after a source change would show only that the expected flags are present in the default configuration; runtime behavior still requires a separate disposable test harness using the exact vendored libarchive build.
 
 The workflow was committed to the audit branch. A workflow run has not yet been observed, so no CI pass/fail result is claimed.
+
+
+## Archive extraction: linked library clarification and import-path impact (2026-12-14)
+
+A follow-up review of `Erosion.xcodeproj/project.pbxproj` changes an important qualification in the earlier archive assessment.
+
+### Which libarchive is linked
+
+The Xcode project explicitly adds `libarchive.tbd` to the Erosion target's Frameworks build phase. Its file reference points to:
+
+`Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.2.sdk/usr/lib/libarchive.tbd`
+
+Therefore, the app target links the libarchive library provided by the iOS SDK/OS, rather than building a libarchive implementation from the repository's vendored header tree. The vendored `archive.h` identifies itself as 3.6.2dev, but that header version must **not** be reported as the confirmed runtime library version. The exact libarchive implementation/version present on the tested iOS 27.0 device has not been established. This makes runtime validation of the missing flags even more important.
+
+### Expanded default-option observation
+
+The wrapper's default option set omits all three relevant protections exposed by its own `ArchiveOptions` type:
+- `secureNoDotDot` / `ARCHIVE_EXTRACT_SECURE_NODOTDOT`;
+- `rejectAbsolutePaths` / `ARCHIVE_EXTRACT_SECURE_NOABSOLUTEPATHS`;
+- `secureSymlinks` / `ARCHIVE_EXTRACT_SECURE_SYMLINKS`.
+
+The vendored header documents these as opt-in protections, but because the linked implementation comes from the iOS SDK, the header is evidence of the intended flag definitions, not proof of the runtime implementation's exact behavior.
+
+### Import-path review
+
+- Keypad theme import creates a uniquely named directory under `URL.temporaryDirectory`, extracts the user-selected archive there, and then enumerates files beneath that directory. The code subsequently reads matching image files into app memory.
+- PosterBoard `.tendies` import likewise extracts to a uniquely named temporary directory, enumerates expected descriptor folders, and moves selected descriptors into the app's own PosterBoard storage.
+- File Browser extraction targets the archive's parent directory.
+
+These call paths show that extraction results are subsequently consumed by application logic. They do not prove that a traversal entry can escape the extraction root on the actual iOS-linked libarchive, nor that it can write outside Erosion's app container or beyond any granted sandbox extension. No archive was extracted during this review.
+
+### Updated conclusion
+
+The source-level configuration issue remains valid: the wrapper does not request the three path-confinement protections by default. However, the precise runtime outcome is unresolved because Erosion links the SDK-provided libarchive and the tested device's linked library version/behavior has not been verified. Treat this as a **high-priority hardening issue requiring a safe isolated runtime test**, not as a confirmed Zip Slip exploit or sandbox escape.
+
+Recommended fix remains to enable the three secure extraction flags by default for untrusted archives and validate canonical output paths against the intended extraction root before writing. Regression tests should run against the actual linked implementation where possible, using only a disposable test directory.
