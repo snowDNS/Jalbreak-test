@@ -652,3 +652,10 @@ In `KeypadManager.importTheme(fromURL:)`, Erosion creates a unique directory und
 - The user reported no theme application or intentional modification of system files. No device damage is indicated by the supplied log.
 
 This observation is user-supplied and has not been independently reproduced. It does not confirm Zip Slip, sandbox escape, privilege escalation, root, or jailbreak.
+
+
+### Follow-up interpretation of the supplied test ZIP and importer control flow
+
+The test ZIP prepared for this attempt contains one ordinary top-level directory, `inside/`, with a harmless marker file, plus a separate `../EROSION-AUDIT-TRAVERSAL-MARKER.txt` entry. In the current Keypad importer source, after extraction, if the extraction root contains exactly one visible entry, the importer descends into that entry and scans it for recognized Dialer key image names. Since `inside/SAFE-MARKER.txt` is not a recognized Dialer key image, the source would then throw its explicit “the file was unzipped, but no keys were found?” string error. This is a plausible explanation for the observed generic `Swift.String error 1` and is consistent with the importer having progressed beyond archive extraction into theme validation.
+
+This control-flow correlation is stronger than treating the error as proof extraction failed, but it still does not prove that libarchive wrote the `../` marker. The app log does not report the marker path, and the temporary extraction directory was not inspected. The result remains inconclusive for traversal. No further attempt should use the Dialer importer unless the marker can be safely verified in the app's temporary container.
