@@ -605,3 +605,24 @@ This is a successful reproduction of the **source configuration gap**. It is not
 The additional call-site trace shows that after extraction into a uniquely named temporary directory, PosterBoard enumerates descriptor folders, creates a new app-owned import folder under `AppURL.pbFolders`, and moves selected descriptor directories there. For non-Mercury targets it then rewrites selected descriptor identifiers. This demonstrates that extracted content is subsequently consumed and moved into Erosion's own app-managed storage. It still does not establish that a traversal entry can escape the temporary extraction root: that depends on the runtime libarchive path handling and filesystem behavior, neither of which has been tested.
 
 The File Browser's `unzipFile` helper extracts to the archive's parent directory, so its intended extraction root is the directory containing the selected archive. Keypad and PosterBoard imports use temporary directories. The affected call paths therefore have different potential impact scopes and must not be collapsed into one claim.
+
+## Temporary extraction-directory cleanup review (2026-12-14)
+
+A read-only source trace of the two theme-import call paths found a separate cleanup concern:
+
+- `KeypadManager.importTheme(fromURL:)` creates a uniquely named directory under `URL.temporaryDirectory`, extracts the selected theme archive there, reads matching image files into app memory, and returns. There is no visible `defer` or `removeItem(at:)` cleanup for that extraction directory on either the success or error path.
+- `PBHandler.makeObjectFromTendies(at:)` similarly creates a unique `ImportedTendies_...` directory under the temporary directory and extracts the selected archive there. It moves selected descriptor folders into Erosion's own PosterBoard storage, but there is no visible removal of the temporary extraction root on success or failure.
+
+### Interpretation
+
+This is a source-level temporary-file hygiene issue: imported archive contents and leftover directory structures may remain in the app's temporary storage longer than needed, consuming space and potentially retaining user-imported content. The OS may purge temporary files at its discretion, so persistence duration is not established. This is not a sandbox escape, privilege escalation, or proof of access to data outside Erosion's container.
+
+### Recommended maintainer change
+
+Use a scoped cleanup strategy for each unique extraction directory (for example, a cleanup owner with `defer`) and ensure cleanup occurs after all selected files have been copied/moved and consumed. Preserve only the intended imported assets in the app's managed storage. Add tests that verify temporary extraction roots are removed after both successful and failed imports.
+
+No archive was imported and no files were created or deleted on the user's iPhone during this review.
+
+Sources:
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Handlers/Tweaks/KeypadManager.swift
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Handlers/Tweaks/PBHandler.swift
