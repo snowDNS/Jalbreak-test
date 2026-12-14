@@ -664,3 +664,54 @@ This control-flow correlation is stronger than treating the error as proof extra
 ### CI status for the follow-up audit commit
 
 GitHub Actions run `49302169700` for commit `badb4ad61f6f526bda283dccde71d993c7da18fb` completed successfully. Its `source-audit` job completed the step “Run archived-source audit checks” with conclusion `success`. This is a source-audit workflow result only; it is not a device-side archive extraction test and does not change the inconclusive runtime traversal status above.
+
+
+## On-device archive path-traversal observation — 2026-12-14
+
+The user subsequently located the exact temporary extraction directory created by the Dialer theme import attempt using Erosion File Browser > Favorites > Temp. The directory name ended in `_EROSIONTMP`.
+
+The user reported that the extraction directory contained:
+
+```text
+<archive>_EROSIONTMP/
+└── inside/
+    └── SAFE-MARKER.txt
+```
+
+The user opened `SAFE-MARKER.txt`; its contents were:
+
+```text
+Erosion audit: normal in-folder extraction marker
+```
+
+The user then navigated one level above the `_EROSIONTMP` extraction root, still within the Erosion app's temporary directory, and found:
+
+```text
+EROSION-AUDIT-TRAVERSAL-MARKER.txt
+```
+
+The user opened that file and reported its contents as:
+
+```text
+Erosion audit: harmless parent-directory marker. No system path targeted.
+```
+
+### Result and interpretation
+
+This is user-observed runtime evidence that the archive entry using a parent-directory component (`../EROSION-AUDIT-TRAVERSAL-MARKER.txt`) was materialized in the parent of the dedicated `_EROSIONTMP` extraction directory, while the ordinary in-folder marker was also extracted beneath `inside/`.
+
+Accordingly, the test demonstrates a path-confinement failure relative to the intended extraction root: an archive entry escaped that root and wrote a harmless file into its parent directory. This is a confirmed Zip Slip-style path traversal **within the app's temporary storage area** for this specific import and device configuration, based on the user's direct File Browser observation.
+
+The result does **not** demonstrate escape from Erosion's iOS app container/sandbox, access to another app's private data, a write to a system-protected location, root, kernel compromise, persistence, or a jailbreak. The marker text explicitly records that no system path was targeted. The exact linked libarchive runtime version remains unverified. The observation establishes the resulting file location for this test, not the full range of paths that may be affected.
+
+### Recommended remediation
+
+- Treat archive entry paths as untrusted.
+- Enable the secure extraction options for parent-directory traversal, absolute paths, and symlink redirection by default.
+- Canonicalize each destination path and verify it remains within the intended extraction root before writing.
+- Add a regression test that asserts a harmless `../` entry is rejected and no file appears in the extraction root's parent.
+- Clean up the temporary extraction directory and any test marker after evidence is preserved, using the app's normal safe file-management path. Do not test against system or other-app locations.
+
+### Scope
+
+The user did not report modifying or deleting any system file. No further traversal attempt or protected-path test is warranted on the primary phone. Preserve this as a narrowly scoped, device-observed archive path-confinement defect, not as a sandbox escape or jailbreak finding.
