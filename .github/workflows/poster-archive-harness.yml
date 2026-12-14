@@ -1,0 +1,27 @@
+name: Poster Archive Harness
+
+on:
+  push:
+    branches:
+      - audit/appstate-token-lifecycle
+    paths:
+      - "tests/PosterArchiveHarness/**"
+      - ".github/workflows/poster-archive-harness.yml"
+  pull_request:
+    paths:
+      - "tests/PosterArchiveHarness/**"
+      - ".github/workflows/poster-archive-harness.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  archive-tests:
+    runs-on: macos-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Run bounded archive validation tests
+        working-directory: tests/PosterArchiveHarness
+        run: swift test
