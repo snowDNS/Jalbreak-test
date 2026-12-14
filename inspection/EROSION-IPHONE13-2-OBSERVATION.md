@@ -431,3 +431,37 @@ Source references:
 - https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/FileManager/Helpers/FileItemHelpers.swift
 - https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/FileManager/Browser/FileRow.swift
 - https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/FileManager/Helpers/FileHelpers.swift
+
+
+## Cross-feature sandbox-extension ownership audit (2026-12-14)
+
+A further static review checked the successful `wq.grantAccess(path:)` call sites in the configuration, Keypad, MobileGestalt, and PosterBoard features against the API's return tuple and the available release method.
+
+### Source observations
+
+- `WorseQuerySwift.swift` defines the return type as `(Bool, Int64, String)`. On success, the second value is the positive handle returned by native `worse_query`; `releaseHandle(_:) ` forwards that handle to `worse_query_release`.
+- `ConfigView.doSetup()` stores the tuple in `res` and checks `res.0`, but does not use `res.1` or call `releaseHandle`.
+- `KeypadView.onAppear` discards the entire result with `let _ = wq.grantAccess(path: mpContainerPath)`.
+- `GestaltView.onAppear` checks only `res.0` after requesting access to the MobileGestalt cache directory; the returned handle is not stored or released.
+- `PosterBoardView.applyObjects()` checks only `res.0` for each distinct descriptor target. The positive handles are not stored or released before the function continues to copy descriptors.
+
+### Finding: successful feature grants have no visible release owner
+
+These call sites obtain access through an API that returns an explicit handle and exposes a matching release method, but the feature code does not retain the handle or call the release method. This is a credible resource-lifecycle defect: Erosion has no visible feature-scoped owner capable of explicitly ending those grants after the associated read/write operation completes.
+
+The strongest directly supported statement is **missing explicit handle release in these feature call paths**. Whether this causes a practically measurable extension-retention window, how long the extension remains active, and whether the OS automatically cleans it up at process termination were not established in this static audit. Do not describe this as a new sandbox escape or proof of cross-app access. It may be intentional for the lifetime of the app, but that ownership policy is not documented in these call sites.
+
+### Recommended maintainer change
+
+Capture the returned handle on success and give it an explicit owner whose lifetime matches the feature operation. Release it on every success and failure exit after the final filesystem operation (for example, with a scoped cleanup/defer pattern). If the extension is intentionally retained for the whole feature/session, document that policy and keep the handles in a managed collection that is released when the feature closes or the app shuts down.
+
+### Scope and safety
+
+This is source-only evidence. No repeated-grant stress test, forced failure, protected-file read, or device-side write/reset operation was performed. The user's iPhone was not modified.
+
+Files reviewed:
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Exploits/WorseQuerySwift.swift
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Tweaks/ConfigView.swift
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Tweaks/KeypadView.swift
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Tweaks/GestaltView.swift
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Tweaks/PosterBoardView.swift
