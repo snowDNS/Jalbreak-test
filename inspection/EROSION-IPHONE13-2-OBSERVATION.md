@@ -334,3 +334,32 @@ This raises a handle-lifecycle question, but it is not enough to conclude that t
 ### Updated conclusion
 
 The new cross-feature map shows Erosion uses its sandbox-extension primitive to enable several narrowly scoped customization features (configuration, keypad, MobileGestalt, PosterBoard) as well as file browsing. This is stronger evidence of the exploit's intended practical role than path enumeration alone, but it still does not demonstrate root, kernel read/write, or unrestricted access. The next useful research step is to audit the native token ownership/lifetime contract and the individual feature managers statically, not to try protected paths or destructive operations on the iPhone.
+
+
+## Feature-manager audit: Keypad, MobileGestalt and PosterBoard (2026-12-14)
+
+### Confirmed Keypad data-loss risks (static source review)
+
+Reviewed `Erosion/Handlers/Tweaks/KeypadManager.swift`.
+
+1. `applyKeypadItems()` iterates all 12 keypad items and writes each item's `imgData` to every filename variant returned for that key. There is no guard that skips an item whose `imgData` is empty. Since the manager initializes the array with empty `Data()`, an incomplete or not-yet-loaded keypad state can cause empty data to be written over existing Phone keypad image files. This is a credible data-loss risk in the implementation.
+2. `resetKeypadItems()` enumerates the entire `Library/Caches/TelephonyUI-10` directory and calls `removeItem` on every entry. It does not restrict deletion to files created by Erosion or to a known allowlist of keypad image filenames. This could delete unrelated contents in that directory.
+3. `applyKeypadItems()` writes all six filename variants per key, rather than only the current appearance or a subset explicitly selected by the user. This broadens the write footprint.
+
+These are source-level findings, not device-tested outcomes. Do not invoke Apply or Reset on the user's iPhone as a test. Recommended maintainer fixes: preserve originals, refuse to write empty image data, validate target paths, maintain an explicit list of files created/modified by Erosion, and restrict reset to that allowlist with a confirmation/backup step.
+
+### MobileGestalt write-path finding
+
+`GestaltStore.swift` identifies the target as the shared SystemGroup MobileGestalt cache. `GestaltHelpers.swift` selects between three write implementations. The previously documented `writeFile(data,to:)` implementation ignores its URL parameter and writes to the fixed MobileGestalt URL, which happens to match the current caller's intended target but makes the helper unsafe for reuse. The alternate atomic writer and temporary-file writer are separate paths. No write path was executed.
+
+The MobileGestalt feature modifies cache data and contains explicit warnings in its UI about instability, feature breakage, and possible soft-bricking. In particular, its iPadOS-related mutation edits a fixed byte range in the serialized cache after pattern checks. This is a brittle format-dependent transformation, not a general capability to modify arbitrary system files. Do not enable these tweaks on the user's iPhone as an experiment.
+
+### PosterBoard import/apply behavior
+
+`PBHandler.swift` extracts imported theme archives into temporary storage, identifies descriptor directories, copies descriptors into Erosion's own app-managed import folder, and for some target types rewrites identifier values in descriptor metadata. `PosterBoardView.swift` later requests access to the selected PosterBoard destination and copies descriptor folders/files into that destination.
+
+This confirms a specific, feature-scoped write workflow: Erosion can stage user-imported wallpaper descriptors and attempt to install them into selected PosterBoard locations after obtaining access. It does not establish arbitrary write access. The same view also exposes reset operations that remove contents of target descriptor directories; do not use those operations for testing.
+
+### Updated practical conclusion
+
+The strongest new result is not evidence of a broader jailbreak. It is a concrete implementation safety issue in the Keypad manager: its apply/reset operations are broader than their apparent purpose and can risk damaging existing Phone keypad assets. This should be treated as a maintainer-level bug and not reproduced on the user's device. The MobileGestalt and PosterBoard audits further clarify that Erosion's write behavior is tied to specific customization targets and carries real stability/data-loss risks.
