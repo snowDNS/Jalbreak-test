@@ -15,7 +15,7 @@ Repository: https://github.com/jailbreakdotparty/Erosion
 Files:
 - `Erosion/Exploits/worse_query.m`
 - `Erosion/Exploits/WorseQuerySwift.swift`
-- `Erosion/worse_query.h` (native interface; exact repository path may differ by project layout)
+- `Erosion/Exploits/worse_query.h`
 - `Erosion/Erosion.entitlements`
 - `Erosion/Handlers/Global/FSHandlers.swift`
 - `Erosion/FileManager/Helpers/InfoHelpers.swift`
