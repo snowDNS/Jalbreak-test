@@ -378,3 +378,21 @@ These findings are implementation/resource-management defects, not three demonst
 Source references:
 - https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Exploits/worse_query.m
 - https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Exploits/WorseQuerySwift.swift
+
+
+## Ownership cross-check: XPC object lifetime finding strengthened (2026-12-14)
+
+The earlier observation that `worse_query.m` does not visibly release the `identifier` XPC object is now supported by an API ownership cross-check:
+
+- Apple documents that XPC objects created with a create function start with a retain count of 1 and that the caller is responsible for calling `xpc_release` when the object is no longer needed: https://developer.apple.com/documentation/xpc/xpc_object_t
+- Apple's `xpc_release` documentation reiterates that creators must balance the reference they obtain: https://developer.apple.com/documentation/xpc/xpc_release
+- The earlier public `forcequitOS/bad_query` implementation explicitly calls `xpc_release(identifier)` on its error and success cleanup paths after passing the identifier to `query_set_group_identifiers`: https://github.com/forcequitOS/bad_query/blob/main/bad_query/bad_query.c
+
+In the current Erosion `worse_query.m`, `identifier = xpc_string_create(group.UTF8String)` is followed by `query_set_group_identifiers(query, identifier)`, but no `xpc_release(identifier)` appears on the success path or any subsequent error path. This makes an XPC object lifetime leak a strong source-level finding, subject only to confirming that no undocumented ownership transfer occurs in the private Container Manager setter. The older implementation's explicit release is supporting precedent, not a formal contract for that private setter.
+
+The three concrete resource/integrity issues currently supported by source review are therefore:
+1. Missing App Group Caches restoration and missing `query_free(query)` on the symlink-creation failure branch.
+2. Missing release of the XPC identifier object created by `xpc_string_create`.
+3. Missing sandbox-extension handle release in `getBIDFromXattr` when `getxattr` fails after a positive handle is obtained.
+
+These are cleanup/resource-management defects. They are not three demonstrated privilege-escalation vulnerabilities or three new exploits. No fault injection, resource-exhaustion test, or protected-file access test was performed.
