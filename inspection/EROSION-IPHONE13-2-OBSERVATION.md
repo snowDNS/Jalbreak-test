@@ -511,3 +511,13 @@ Source:
 - https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/FileManager/Helpers/FileHelpers.swift
 - https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Handlers/Tweaks/KeypadManager.swift
 - https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Handlers/Tweaks/PBHandler.swift
+
+
+### Additional confirmation from Erosion's vendored libarchive header
+
+The repository's own `Erosion/Libraries/libarchive/archive.h` documents the defaults explicitly:
+- `ARCHIVE_EXTRACT_SECURE_NODOTDOT`: default is to **not reject** entries containing `..` path elements.
+- `ARCHIVE_EXTRACT_SECURE_NOABSOLUTEPATHS`: default is to **not reject** absolute paths.
+- `ARCHIVE_EXTRACT_SECURE_SYMLINKS`: default is to **not guard** against extraction redirected through symlinks.
+
+The wrapper's default option set omits all three flags. This strengthens the source-level concern: the extraction wrapper does not opt into libarchive's explicit protections against parent-directory traversal, absolute paths, or symlink-redirection. It still does not prove a successful write outside the destination on the actual iOS build; that requires a controlled regression test in an isolated disposable environment and confirmation of the exact linked libarchive behavior.
