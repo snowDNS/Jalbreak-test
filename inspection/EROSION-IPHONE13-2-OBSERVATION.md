@@ -577,3 +577,10 @@ These call paths show that extraction results are subsequently consumed by appli
 The source-level configuration issue remains valid: the wrapper does not request the three path-confinement protections by default. However, the precise runtime outcome is unresolved because Erosion links the SDK-provided libarchive and the tested device's linked library version/behavior has not been verified. Treat this as a **high-priority hardening issue requiring a safe isolated runtime test**, not as a confirmed Zip Slip exploit or sandbox escape.
 
 Recommended fix remains to enable the three secure extraction flags by default for untrusted archives and validate canonical output paths against the intended extraction root before writing. Regression tests should run against the actual linked implementation where possible, using only a disposable test directory.
+
+
+### Automated check for the Xcode linkage (follow-up)
+
+The audit test suite now also checks the Xcode project file for the explicit `libarchive.tbd` reference and its `iPhoneOS26.2.sdk/usr/lib` SDK path. This is a static build-configuration check only. It confirms the project references the SDK stub; it does not identify the concrete dylib version loaded by iOS 27.0 at runtime.
+
+The archive workflow's red result is intentional at this stage: the three hardening assertions fail because the current Swift wrapper default list omits the corresponding options. A red result is a finding signal, not proof that an archive can escape its extraction directory. The Xcode-linkage assertion is a separate check and can pass while the hardening assertions fail.
