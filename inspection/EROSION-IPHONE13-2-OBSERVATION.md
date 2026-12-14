@@ -584,3 +584,24 @@ Recommended fix remains to enable the three secure extraction flags by default f
 The audit test suite now also checks the Xcode project file for the explicit `libarchive.tbd` reference and its `iPhoneOS26.2.sdk/usr/lib` SDK path. This is a static build-configuration check only. It confirms the project references the SDK stub; it does not identify the concrete dylib version loaded by iOS 27.0 at runtime.
 
 The archive workflow's red result is intentional at this stage: the three hardening assertions fail because the current Swift wrapper default list omits the corresponding options. A red result is a finding signal, not proof that an archive can escape its extraction directory. The Xcode-linkage assertion is a separate check and can pass while the hardening assertions fail.
+
+
+### CI result for the expanded static audit (run #2)
+
+GitHub Actions run `49297174422` completed the archive audit against upstream Erosion commit `fa6fa1c1260d93f308baf946b083cfe7e2d80109`.
+
+Result: 6 tests ran; 3 passed and 3 failed.
+- Passed: the wrapper forwards selected flags to libarchive.
+- Passed: the project references the SDK-provided `libarchive.tbd` at the iPhoneOS 26.2 SDK path.
+- Passed: the vendored header contains an `ARCHIVE_VERSION_NUMBER` declaration.
+- Failed: default options omit `.secureNoDotDot`.
+- Failed: default options omit `.rejectAbsolutePaths`.
+- Failed: default options omit `.secureSymlinks`.
+
+This is a successful reproduction of the **source configuration gap**. It is not a runtime exploit test.
+
+### PosterBoard post-extraction handling
+
+The additional call-site trace shows that after extraction into a uniquely named temporary directory, PosterBoard enumerates descriptor folders, creates a new app-owned import folder under `AppURL.pbFolders`, and moves selected descriptor directories there. For non-Mercury targets it then rewrites selected descriptor identifiers. This demonstrates that extracted content is subsequently consumed and moved into Erosion's own app-managed storage. It still does not establish that a traversal entry can escape the temporary extraction root: that depends on the runtime libarchive path handling and filesystem behavior, neither of which has been tested.
+
+The File Browser's `unzipFile` helper extracts to the archive's parent directory, so its intended extraction root is the directory containing the selected archive. Keypad and PosterBoard imports use temporary directories. The affected call paths therefore have different potential impact scopes and must not be collapsed into one claim.
