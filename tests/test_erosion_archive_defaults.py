@@ -58,5 +58,12 @@ class ArchiveExtractionDefaults(unittest.TestCase):
         self.assertRegex(self.header, r"#define\s+ARCHIVE_VERSION_NUMBER\s+\d+")
 
 
+    def test_project_links_sdk_provided_libarchive(self):
+        project = SOURCE_ROOT / "Erosion.xcodeproj/project.pbxproj"
+        text = project.read_text(encoding="utf-8")
+        self.assertIn("libarchive.tbd", text)
+        self.assertIn("iPhoneOS26.2.sdk/usr/lib/libarchive.tbd", text)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
