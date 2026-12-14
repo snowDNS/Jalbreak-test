@@ -363,3 +363,18 @@ This confirms a specific, feature-scoped write workflow: Erosion can stage user-
 ### Updated practical conclusion
 
 The strongest new result is not evidence of a broader jailbreak. It is a concrete implementation safety issue in the Keypad manager: its apply/reset operations are broader than their apparent purpose and can risk damaging existing Phone keypad assets. This should be treated as a maintainer-level bug and not reproduced on the user's device. The MobileGestalt and PosterBoard audits further clarify that Erosion's write behavior is tied to specific customization targets and carries real stability/data-loss risks.
+
+
+## Native worse_query follow-up: three additional cleanup/resource findings (2026-12-14)
+
+Reviewed the current Erosion files `Erosion/Exploits/worse_query.m` and `Erosion/Exploits/WorseQuerySwift.swift`. These are static source findings only; no failure injection, repeated-call stress test, or device modification was performed.
+
+1. **App Group Caches restoration is skipped on symlink-creation failure.** The function removes the app group's `Library/Caches` entry before creating the temporary symlink. If symlink creation fails, it closes the dynamic library and returns `-4`, but does not call `clean_symlink(group)`. The cleanup helper is the code that removes the temporary link and recreates the Caches directory. This is a credible app-data integrity risk on that error path.
+2. **Container query object is not freed on that same failure path.** A query is created before the symlink operation. The `-4` branch returns without calling `query_free(query)`. This can leak a Container Manager query object when that branch is reached.
+3. **The XPC identifier object has no visible release.** The code creates `identifier` with `xpc_string_create(group.UTF8String)` and passes it to `query_set_group_identifiers`, but the reviewed function contains no corresponding `xpc_release(identifier)`. Depending on the ownership contract of the Container Manager setter, this may be an XPC object lifetime leak. Confirm the setter's ownership semantics with maintainers before treating it as a definite leak.
+
+These findings are implementation/resource-management defects, not three demonstrated security vulnerabilities and not a new sandbox escape. The first two share one error branch; the third depends on the XPC API ownership contract. Do not intentionally trigger the `-4` branch or stress-test calls on the user's primary iPhone. Recommended maintainer review: use a single cleanup path for all exits after query creation, restore the App Group Caches directory on every failure, free the query consistently, and document/implement XPC object ownership explicitly.
+
+Source references:
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Exploits/worse_query.m
+- https://github.com/jailbreakdotparty/Erosion/blob/main/Erosion/Exploits/WorseQuerySwift.swift
